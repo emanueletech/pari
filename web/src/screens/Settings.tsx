@@ -1,0 +1,160 @@
+import { useState } from "preact/hooks";
+import { CURRENCIES } from "../../../shared/money";
+import { LANGS, type Lang } from "../../../shared/types";
+import { api, ApiError } from "../api";
+import { LANG_NAMES, useI18n } from "../i18n";
+import { shareCard } from "../share";
+import { useStore } from "../store";
+import { haptic, requestWriteAccess } from "../tg";
+import { Avatar, Icon, MainAction, Section, useToast } from "../ui";
+
+export function Settings({ id }: { id?: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { me, setMe, groups, putGroup, refreshList } = useStore();
+  const st = id ? groups[id] : undefined;
+
+  const [paypal, setPaypal] = useState(me.paypal ?? "");
+  const [revolut, setRevolut] = useState(me.revolut ?? "");
+  const [iban, setIban] = useState(me.iban ?? "");
+  const [lang, setLang] = useState<Lang>(me.lang);
+  const [gname, setGname] = useState(st?.name ?? "");
+  const [currency, setCurrency] = useState(st?.currency ?? "EUR");
+  const [newPerson, setNewPerson] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      setMe(await api.updateMe({ paypal: paypal || null, revolut: revolut || null, iban: iban || null, lang }));
+      if (st && (gname.trim() !== st.name || currency !== st.currency)) {
+        try {
+          putGroup(await api.updateGroup(st.id, { name: gname.trim() || st.name, ...(currency !== st.currency ? { currency } : {}) }));
+          await refreshList();
+        } catch (e) {
+          if (e instanceof ApiError && e.code === "currency_locked") {
+            toast(t("currencyLocked"));
+            setCurrency(st.currency);
+            setBusy(false);
+            return;
+          }
+          throw e;
+        }
+      }
+      haptic.success();
+      toast(t("saved"));
+    } catch (e) {
+      haptic.error();
+      toast(e instanceof ApiError && e.code === "payment" ? t("errPayment") : t("error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addPerson = async () => {
+    const n = newPerson.trim();
+    if (!st || !n) return;
+    try {
+      putGroup(await api.addMember(st.id, n));
+      setNewPerson("");
+      haptic.success();
+    } catch {
+      toast(t("error"));
+    }
+  };
+
+  const allowDm = async () => {
+    if (await requestWriteAccess()) {
+      await api.setDm(true).catch(() => {});
+      setMe({ ...me, canDm: true });
+      haptic.success();
+    }
+  };
+
+  return (
+    <div class="screen">
+      <h1>{t("settingsTitle")}</h1>
+
+      {st && (
+        <>
+          <Section head={t("thisKitty")}>
+            <div class="field">
+              <label>{t("name")}</label>
+              <input value={gname} maxLength={40} onInput={(e) => setGname(e.currentTarget.value)} />
+            </div>
+            <div class="field">
+              <label>{t("currency")}</label>
+              <select value={currency} onChange={(e) => setCurrency(e.currentTarget.value)}>
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </Section>
+
+          <Section head={t("peopleTitle")}>
+            {st.members.map((m) => (
+              <div class="row" key={m.id}>
+                <Avatar member={m} size="sm" />
+                <div class="grow">
+                  <div class="title">{m.isMe ? `${m.name} (${t("you")})` : m.name}</div>
+                  {!m.userId && <div class="sub">{t("waitingToJoin")}</div>}
+                </div>
+              </div>
+            ))}
+            <div class="add-line" style={{ paddingTop: "10px" }}>
+              <input value={newPerson} maxLength={40} placeholder={t("personPh")} onInput={(e) => setNewPerson(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && addPerson()} />
+              <button class="btn tint sm" onClick={addPerson}>
+                {t("addPerson")}
+              </button>
+            </div>
+          </Section>
+          <button class="btn soft block" style={{ marginBottom: "6px" }} onClick={() => shareCard(st, "invite", t, toast)}>
+            <Icon name="share" /> {t("invite")}
+          </button>
+        </>
+      )}
+
+      <Section head={t("yourPayments")} foot={t("paymentsHint")}>
+        <div class="field">
+          <label>{t("paypalLabel")}</label>
+          <input value={paypal} placeholder="paypal.me/…" autoCapitalize="off" onInput={(e) => setPaypal(e.currentTarget.value)} />
+        </div>
+        <div class="field">
+          <label>{t("revolutLabel")}</label>
+          <input value={revolut} placeholder="revolut.me/…" autoCapitalize="off" onInput={(e) => setRevolut(e.currentTarget.value)} />
+        </div>
+        <div class="field">
+          <label>{t("ibanLabel")}</label>
+          <input value={iban} placeholder="IT60 X054 …" autoCapitalize="characters" onInput={(e) => setIban(e.currentTarget.value)} />
+        </div>
+      </Section>
+
+      <Section>
+        <div class="field">
+          <label>{t("language")}</label>
+          <select value={lang} onChange={(e) => setLang(e.currentTarget.value as Lang)}>
+            {LANGS.map((l) => (
+              <option key={l} value={l}>
+                {LANG_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div class="row plain">
+          <div class="grow">
+            <div class="title">{t("messages")}</div>
+            <div class="sub">{me.canDm ? t("messagesOn") : t("messagesOff")}</div>
+          </div>
+          {!me.canDm && (
+            <button class="btn tint sm" onClick={allowDm}>
+              {t("allow")}
+            </button>
+          )}
+        </div>
+      </Section>
+
+      <MainAction text={t("save")} onClick={save} loading={busy} />
+    </div>
+  );
+}

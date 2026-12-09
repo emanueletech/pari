@@ -1,0 +1,150 @@
+// HTTP API for the Mini App. Every request carries Telegram initData in the Authorization header.
+import { pickLang } from "../../shared/types";
+import { validateInitData, type InitData } from "./auth";
+import { buildCard, money, openKeyboard, prepareShare, type ShareKind } from "./bot";
+import type { Env } from "./env";
+import { HttpError, Service } from "./service";
+import { Bot, escapeHtml } from "./telegram";
+import { TEXTS } from "./texts";
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot): Promise<Response> {
+  const url = new URL(req.url);
+  const auth = req.headers.get("authorization") ?? "";
+  const init = auth.startsWith("tma ") ? await validateInitData(auth.slice(4), env.BOT_TOKEN) : null;
+  if (!init) return json({ error: "unauthorized" }, 401);
+
+  let body: Record<string, unknown> = {};
+  if (req.method !== "GET") {
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      body = {};
+    }
+  }
+
+  try {
+    return await route(req.method, url.pathname.replace(/^\/api/, ""), init, body, env, svc, bot);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.code }, e.status);
+    console.error(e);
+    return json({ error: "server" }, 500);
+  }
+}
+
+async function route(method: string, path: string, init: InitData, body: Record<string, unknown>, env: Env, svc: Service, bot: Bot): Promise<Response> {
+  const uid = init.user.id;
+  const seg = path.split("/").filter(Boolean);
+
+  if (method === "GET" && path === "/bootstrap") return json(await svc.bootstrap(init));
+  if (method === "PUT" && path === "/me") return json(await svc.updateMe(uid, body));
+  if (method === "POST" && path === "/me/dm") {
+    await svc.setCanDm(uid, body.allowed === true);
+    return json({ ok: true });
+  }
+  if (method === "POST" && path === "/groups") return json({ id: await svc.createGroup(init, body) });
+
+  if (seg[0] !== "groups" || !seg[1]) throw new HttpError(404, "route");
+  const gid = seg[1];
+  const sub = seg.slice(2).join("/");
+
+  if (method === "GET" && sub === "") return json(await svc.groupState(gid, uid));
+  if (method === "PATCH" && sub === "") {
+    await svc.updateGroup(gid, uid, body);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "GET" && sub === "activity") return json(await svc.activity(gid, uid));
+  if (method === "POST" && sub === "join") {
+    await svc.join(init, gid, typeof body.claim === "string" ? body.claim : null);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && sub === "members") {
+    await svc.addPlaceholder(gid, uid, body);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "PATCH" && seg[2] === "members" && seg[3]) {
+    await svc.renameMember(gid, uid, seg[3], body);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && sub === "expenses") {
+    const r = await svc.addExpense(gid, uid, body);
+    return json({ ...(await svc.groupState(gid, uid)), createdExpense: r.id });
+  }
+  if (seg[2] === "expenses" && seg[3]) {
+    if (method === "PUT" && !seg[4]) await svc.updateExpense(gid, uid, seg[3], body);
+    else if (method === "DELETE" && !seg[4]) await svc.deleteExpense(gid, uid, seg[3]);
+    else if (method === "POST" && seg[4] === "restore") await svc.deleteExpense(gid, uid, seg[3], true);
+    else throw new HttpError(404, "route");
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "DELETE" && seg[2] === "recurring" && seg[3]) {
+    await svc.stopRecurring(gid, uid, seg[3]);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && sub === "payments") {
+    const r = await svc.addPayment(gid, uid, body);
+    if (r.notifyUser) {
+      const target = await svc.getMe(r.notifyUser).catch(() => null);
+      const st = await svc.groupState(gid, uid);
+      if (target?.canDm) {
+        const lang = target.lang;
+        await bot
+          .tryMessage(
+            r.notifyUser,
+            TEXTS[lang].paymentDm(escapeHtml(init.user.first_name), money(body.amount as number, st.currency, lang), escapeHtml(st.name)),
+            openKeyboard(env, lang, st.invite),
+          )
+          .catch(() => false);
+      }
+      return json(st);
+    }
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && seg[2] === "payments" && seg[3] && (seg[4] === "confirm" || seg[4] === "reject")) {
+    await svc.resolvePayment(gid, uid, seg[3], seg[4] === "confirm");
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && sub === "remind") {
+    const memberId = String(body.member ?? "");
+    await svc.requireMember(gid, uid);
+    const target = await svc.memberUser(gid, memberId);
+    if (!target) throw new HttpError(404, "member");
+    if (!(await svc.canRemind(gid, uid, memberId))) return json({ sent: false, reason: "too_soon" });
+    const st = await svc.groupState(gid, uid);
+    const debts = st.plan.filter((p) => p.from === memberId);
+    if (!debts.length) return json({ sent: false, reason: "nothing_owed" });
+    let sent = false;
+    if (target.userId && target.canDm) {
+      const lang = target.lang;
+      const total = debts.reduce((s, p) => s + p.amount, 0);
+      const to = debts.map((p) => escapeHtml(st.members.find((m) => m.id === p.to)?.name ?? "?")).join(", ");
+      sent = await bot
+        .tryMessage(target.userId, TEXTS[lang].remindDm(escapeHtml(init.user.first_name), escapeHtml(st.name), money(total, st.currency, lang), to), openKeyboard(env, lang, st.invite))
+        .catch(() => false);
+    }
+    await svc.logReminder(gid, uid, memberId, sent);
+    return json({ sent, reason: sent ? null : "no_dm" });
+  }
+  if (method === "POST" && sub === "share") {
+    const kind = String(body.kind) as ShareKind;
+    if (!["invite", "summary", "remind", "expense"].includes(kind)) throw new HttpError(400, "kind");
+    const me = await svc.getMe(uid);
+    const st = await svc.groupState(gid, uid);
+    if (!st.myMemberId) throw new HttpError(403, "not_member");
+    const lang = pickLang(typeof body.lang === "string" ? body.lang : me.lang);
+    let text: string;
+    try {
+      text = buildCard(env, st, lang, kind, {
+        member: typeof body.member === "string" ? body.member : undefined,
+        expense: typeof body.expense === "string" ? body.expense : undefined,
+        who: init.user.first_name,
+      });
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    return json({ id: await prepareShare(env, bot, uid, lang, st, text) });
+  }
+  throw new HttpError(404, "route");
+}

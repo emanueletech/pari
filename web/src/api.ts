@@ -1,0 +1,44 @@
+import type { Activity, Bootstrap, GroupState, Me } from "../../shared/types";
+import { initData } from "./tg";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(code);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { authorization: `tma ${initData}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? "network");
+  return data as T;
+}
+
+export const api = {
+  bootstrap: () => call<Bootstrap>("GET", "/bootstrap"),
+  updateMe: (b: Partial<Pick<Me, "paypal" | "revolut" | "iban" | "lang">>) => call<Me>("PUT", "/me", b),
+  setDm: (allowed: boolean) => call("POST", "/me/dm", { allowed }),
+  createGroup: (b: { name: string; currency: string; members: string[] }) => call<{ id: string }>("POST", "/groups", b),
+  group: (id: string) => call<GroupState>("GET", `/groups/${id}`),
+  updateGroup: (id: string, b: { name?: string; currency?: string }) => call<GroupState>("PATCH", `/groups/${id}`, b),
+  join: (id: string, claim: string | null) => call<GroupState>("POST", `/groups/${id}/join`, { claim }),
+  addMember: (id: string, name: string) => call<GroupState>("POST", `/groups/${id}/members`, { name }),
+  renameMember: (id: string, member: string, name: string) => call<GroupState>("PATCH", `/groups/${id}/members/${member}`, { name }),
+  addExpense: (id: string, b: unknown) => call<GroupState & { createdExpense: string }>("POST", `/groups/${id}/expenses`, b),
+  updateExpense: (id: string, eid: string, b: unknown) => call<GroupState>("PUT", `/groups/${id}/expenses/${eid}`, b),
+  deleteExpense: (id: string, eid: string) => call<GroupState>("DELETE", `/groups/${id}/expenses/${eid}`),
+  restoreExpense: (id: string, eid: string) => call<GroupState>("POST", `/groups/${id}/expenses/${eid}/restore`),
+  stopRecurring: (id: string, rid: string) => call<GroupState>("DELETE", `/groups/${id}/recurring/${rid}`),
+  addPayment: (id: string, b: { from: string; to: string; amount: number }) => call<GroupState>("POST", `/groups/${id}/payments`, b),
+  resolvePayment: (id: string, pid: string, accept: boolean) => call<GroupState>("POST", `/groups/${id}/payments/${pid}/${accept ? "confirm" : "reject"}`),
+  remind: (id: string, member: string) => call<{ sent: boolean; reason: string | null }>("POST", `/groups/${id}/remind`, { member }),
+  share: (id: string, b: { kind: string; member?: string; expense?: string; lang?: string }) => call<{ id: string }>("POST", `/groups/${id}/share`, b),
+  activity: (id: string) => call<Activity[]>("GET", `/groups/${id}/activity`),
+};

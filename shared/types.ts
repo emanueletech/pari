@@ -1,0 +1,124 @@
+// API shapes shared by the Worker and the Mini App.
+import type { SplitMode } from "./money";
+
+export const LANGS = ["it", "en", "es", "pt", "de", "fr"] as const;
+export type Lang = (typeof LANGS)[number];
+
+export function pickLang(code: string | undefined | null): Lang {
+  const base = (code ?? "").toLowerCase().slice(0, 2);
+  return (LANGS as readonly string[]).includes(base) ? (base as Lang) : "en";
+}
+
+export interface Me {
+  id: number;
+  firstName: string;
+  lang: Lang;
+  paypal: string | null;
+  revolut: string | null;
+  iban: string | null;
+  canDm: boolean;
+}
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  currency: string;
+  myBalance: number;
+  members: number;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  userId: number | null;
+  isMe: boolean;
+  photo: string | null;
+  paypal: string | null;
+  revolut: string | null;
+  iban: string | null;
+  canDm: boolean;
+}
+
+export interface ExpenseShare {
+  member: string;
+  amount: number;
+  value: number;
+}
+
+export interface Expense {
+  id: string;
+  title: string;
+  amount: number;
+  payer: string;
+  mode: SplitMode;
+  date: string;
+  shares: ExpenseShare[];
+  recurringId: string | null;
+  createdBy: number | null;
+  deleted: boolean;
+}
+
+export interface Payment {
+  id: string;
+  from: string;
+  to: string;
+  amount: number;
+  status: "pending" | "confirmed";
+  createdAt: string;
+}
+
+export interface Recurring {
+  id: string;
+  title: string;
+  amount: number;
+  payer: string;
+  mode: SplitMode;
+  day: number;
+  nextDate: string;
+}
+
+export interface Activity {
+  id: string;
+  kind: string;
+  userName: string | null;
+  data: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface GroupState {
+  id: string;
+  name: string;
+  currency: string;
+  invite: string;
+  boundToChat: boolean;
+  members: Member[];
+  myMemberId: string | null;
+  expenses: Expense[];
+  payments: Payment[];
+  recurring: Recurring[];
+  balances: Record<string, number>;
+  plan: { from: string; to: string; amount: number }[];
+  naiveCount: number;
+  stats: { myShareMonth: number; myPaidMonth: number; groupMonth: number };
+}
+
+export interface Bootstrap {
+  me: Me;
+  groups: GroupSummary[];
+  /** Group to open right away (from the chat it was opened in, or an invite) */
+  openGroup: string | null;
+  /** Mini App was opened from a group/chat that has no cassa yet */
+  chatWithoutGroup: boolean;
+  /** Opened from an invite to a group the user is not in yet */
+  needsJoin: boolean;
+}
+
+export interface ExpenseInput {
+  title: string;
+  amount: number;
+  payer: string;
+  mode: SplitMode;
+  parts: { member: string; value: number }[];
+  date: string;
+  recurring?: boolean;
+}

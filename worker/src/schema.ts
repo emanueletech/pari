@@ -1,0 +1,120 @@
+// D1 schema. Migrations run automatically (and idempotently) on the first request
+// of each Worker instance, so deploying needs no manual database step.
+
+export const MIGRATIONS: string[][] = [
+  [
+    `CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY,
+      first_name TEXT NOT NULL,
+      last_name TEXT,
+      username TEXT,
+      photo_url TEXT,
+      lang TEXT NOT NULL DEFAULT 'en',
+      lang_set INTEGER NOT NULL DEFAULT 0,
+      can_dm INTEGER NOT NULL DEFAULT 0,
+      paypal TEXT,
+      revolut TEXT,
+      iban TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      seen_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'EUR',
+      chat_instance TEXT UNIQUE,
+      invite TEXT NOT NULL UNIQUE,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS members (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES groups(id),
+      user_id INTEGER REFERENCES users(id),
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (group_id, user_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS members_user ON members(user_id)`,
+    `CREATE TABLE IF NOT EXISTS expenses (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES groups(id),
+      title TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      payer TEXT NOT NULL REFERENCES members(id),
+      mode TEXT NOT NULL,
+      date TEXT NOT NULL,
+      recurring_id TEXT,
+      created_by INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      deleted_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS expenses_group ON expenses(group_id, date)`,
+    `CREATE TABLE IF NOT EXISTS shares (
+      expense_id TEXT NOT NULL REFERENCES expenses(id),
+      member_id TEXT NOT NULL REFERENCES members(id),
+      amount INTEGER NOT NULL,
+      value REAL NOT NULL,
+      PRIMARY KEY (expense_id, member_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES groups(id),
+      from_member TEXT NOT NULL REFERENCES members(id),
+      to_member TEXT NOT NULL REFERENCES members(id),
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_by INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      confirmed_at TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS payments_group ON payments(group_id)`,
+    `CREATE TABLE IF NOT EXISTS recurring (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES groups(id),
+      title TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      payer TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      parts TEXT NOT NULL,
+      day INTEGER NOT NULL,
+      next_date TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS recurring_due ON recurring(active, next_date)`,
+    `CREATE TABLE IF NOT EXISTS activity (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL,
+      user_id INTEGER,
+      kind TEXT NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS activity_group ON activity(group_id, created_at)`,
+  ],
+];
+
+let migrated = false;
+
+export async function migrate(db: D1Database): Promise<void> {
+  if (migrated) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`).run();
+  const row = await db.prepare(`SELECT value FROM meta WHERE key = 'schema'`).first<{ value: string }>();
+  let version = row ? Number(row.value) : 0;
+  while (version < MIGRATIONS.length) {
+    const stmts = MIGRATIONS[version].map((sql) => db.prepare(sql));
+    version += 1;
+    stmts.push(
+      db.prepare(`INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(String(version)),
+    );
+    await db.batch(stmts);
+  }
+  migrated = true;
+}
+
+/** Test helper: forget that migrations ran (new in-memory database). */
+export function resetMigrationFlag(): void {
+  migrated = false;
+}

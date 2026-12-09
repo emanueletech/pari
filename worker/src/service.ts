@@ -1,0 +1,624 @@
+// Data access and business rules.
+import { computeBalances, naiveTransferCount, settle, splitAmount, type Share, type SplitMode } from "../../shared/money";
+import type {
+  Activity,
+  Bootstrap,
+  Expense,
+  ExpenseInput,
+  GroupState,
+  GroupSummary,
+  Lang,
+  Me,
+  Member,
+  Payment,
+  Recurring,
+} from "../../shared/types";
+import { pickLang } from "../../shared/types";
+import { randomId, type InitData, type TgUser } from "./auth";
+
+export class HttpError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(code);
+  }
+}
+
+const GROUP_CHATS = new Set(["group", "supergroup"]);
+const MAX_TITLE = 80;
+const MAX_NAME = 40;
+const MAX_AMOUNT = 10_000_000_00;
+
+export function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Same day next month, clamped to the month's length (31 Jan -> 28/29 Feb). */
+export function nextMonthDate(date: string, day: number): string {
+  const [y, m] = date.split("-").map(Number);
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const d = Math.min(day, last);
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function cleanText(s: unknown, max: number): string {
+  if (typeof s !== "string") throw new HttpError(400, "text");
+  const t = s.replace(/\s+/g, " ").trim();
+  if (!t || t.length > max) throw new HttpError(400, "text");
+  return t;
+}
+
+function isDate(s: unknown): s is string {
+  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+}
+
+export class Service {
+  constructor(private db: D1Database) {}
+
+  // ---------- users ----------
+
+  async upsertUser(u: TgUser): Promise<void> {
+    const lang = pickLang(u.language_code);
+    await this.db
+      .prepare(
+        `INSERT INTO users (id, first_name, last_name, username, photo_url, lang, can_dm)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(id) DO UPDATE SET
+           first_name = excluded.first_name,
+           last_name = excluded.last_name,
+           username = excluded.username,
+           photo_url = excluded.photo_url,
+           lang = CASE WHEN users.lang_set = 1 THEN users.lang ELSE excluded.lang END,
+           can_dm = MAX(users.can_dm, excluded.can_dm),
+           seen_at = datetime('now')`,
+      )
+      .bind(u.id, u.first_name.slice(0, 64), u.last_name ?? null, u.username ?? null, u.photo_url ?? null, lang, u.allows_write_to_pm ? 1 : 0)
+      .run();
+  }
+
+  async getMe(userId: number): Promise<Me> {
+    const r = await this.db.prepare(`SELECT * FROM users WHERE id = ?`).bind(userId).first<Record<string, unknown>>();
+    if (!r) throw new HttpError(401, "user");
+    return {
+      id: r.id as number,
+      firstName: r.first_name as string,
+      lang: pickLang(r.lang as string),
+      paypal: (r.paypal as string) ?? null,
+      revolut: (r.revolut as string) ?? null,
+      iban: (r.iban as string) ?? null,
+      canDm: r.can_dm === 1,
+    };
+  }
+
+  async updateMe(userId: number, body: Record<string, unknown>): Promise<Me> {
+    const norm = (v: unknown, re: RegExp, transform = (s: string) => s): string | null | undefined => {
+      if (v === undefined) return undefined;
+      if (v === null || v === "") return null;
+      if (typeof v !== "string") throw new HttpError(400, "payment");
+      const s = transform(v.trim());
+      if (!re.test(s)) throw new HttpError(400, "payment");
+      return s;
+    };
+    const paypal = norm(body.paypal, /^[A-Za-z0-9]{1,40}$/, (s) => s.replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, "").replace(/\/.*$/, ""));
+    const revolut = norm(body.revolut, /^[A-Za-z0-9._-]{1,40}$/, (s) => s.replace(/^(https?:\/\/)?revolut\.me\//i, "").replace(/^@/, "").replace(/\/.*$/, ""));
+    const iban = norm(body.iban, /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, (s) => s.replace(/\s+/g, "").toUpperCase());
+    const lang = body.lang === undefined ? undefined : pickLang(String(body.lang));
+    const sets: string[] = [];
+    const vals: unknown[] = [];
+    if (paypal !== undefined) (sets.push("paypal = ?"), vals.push(paypal));
+    if (revolut !== undefined) (sets.push("revolut = ?"), vals.push(revolut));
+    if (iban !== undefined) (sets.push("iban = ?"), vals.push(iban));
+    if (lang !== undefined) (sets.push("lang = ?", "lang_set = 1"), vals.push(lang));
+    if (sets.length) await this.db.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, userId).run();
+    return this.getMe(userId);
+  }
+
+  async setCanDm(userId: number, allowed: boolean): Promise<void> {
+    await this.db.prepare(`UPDATE users SET can_dm = ? WHERE id = ?`).bind(allowed ? 1 : 0, userId).run();
+  }
+
+  // ---------- groups ----------
+
+  private async groupRow(id: string) {
+    const g = await this.db.prepare(`SELECT * FROM groups WHERE id = ?`).bind(id).first<Record<string, unknown>>();
+    if (!g) throw new HttpError(404, "group");
+    return g;
+  }
+
+  async myMemberId(groupId: string, userId: number): Promise<string | null> {
+    const r = await this.db.prepare(`SELECT id FROM members WHERE group_id = ? AND user_id = ?`).bind(groupId, userId).first<{ id: string }>();
+    return r?.id ?? null;
+  }
+
+  async requireMember(groupId: string, userId: number): Promise<string> {
+    await this.groupRow(groupId);
+    const id = await this.myMemberId(groupId, userId);
+    if (!id) throw new HttpError(403, "not_member");
+    return id;
+  }
+
+  private async log(groupId: string, userId: number | null, kind: string, data: Record<string, unknown>) {
+    await this.db
+      .prepare(`INSERT INTO activity (id, group_id, user_id, kind, data) VALUES (?, ?, ?, ?, ?)`)
+      .bind(randomId(), groupId, userId, kind, JSON.stringify(data))
+      .run();
+  }
+
+  /** Works out which group to open from where the Mini App was launched. */
+  async bootstrap(init: InitData): Promise<Bootstrap> {
+    await this.upsertUser(init.user);
+    const me = await this.getMe(init.user.id);
+    let openGroup: string | null = null;
+    let needsJoin = false;
+    let chatWithoutGroup = false;
+    const inGroupChat = !!init.chatInstance && GROUP_CHATS.has(init.chatType ?? "");
+
+    const invite = init.startParam?.startsWith("g_") ? init.startParam.slice(2) : null;
+    if (invite) {
+      const g = await this.db.prepare(`SELECT id, chat_instance FROM groups WHERE invite = ?`).bind(invite).first<{ id: string; chat_instance: string | null }>();
+      if (g) {
+        openGroup = g.id;
+        if (inGroupChat && !g.chat_instance) await this.tryBindChat(g.id, init.chatInstance!);
+      }
+    }
+    if (!openGroup && inGroupChat) {
+      const g = await this.db.prepare(`SELECT id FROM groups WHERE chat_instance = ?`).bind(init.chatInstance).first<{ id: string }>();
+      if (g) openGroup = g.id;
+      else chatWithoutGroup = true;
+    }
+    if (openGroup) needsJoin = !(await this.myMemberId(openGroup, init.user.id));
+
+    return { me, groups: await this.myGroups(init.user.id), openGroup, chatWithoutGroup, needsJoin };
+  }
+
+  private async tryBindChat(groupId: string, chatInstance: string) {
+    const taken = await this.db.prepare(`SELECT id FROM groups WHERE chat_instance = ?`).bind(chatInstance).first();
+    if (!taken) await this.db.prepare(`UPDATE groups SET chat_instance = ? WHERE id = ? AND chat_instance IS NULL`).bind(chatInstance, groupId).run();
+  }
+
+  async myGroups(userId: number): Promise<GroupSummary[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT g.id, g.name, g.currency, m.id AS member_id,
+           (SELECT COUNT(*) FROM members x WHERE x.group_id = g.id) AS n
+         FROM members m JOIN groups g ON g.id = m.group_id
+         WHERE m.user_id = ? ORDER BY g.created_at DESC LIMIT 50`,
+      )
+      .bind(userId)
+      .all<{ id: string; name: string; currency: string; member_id: string; n: number }>();
+    const out: GroupSummary[] = [];
+    for (const r of rows.results) {
+      const bal = await this.balances(r.id);
+      out.push({ id: r.id, name: r.name, currency: r.currency, members: r.n, myBalance: bal.get(r.member_id) ?? 0 });
+    }
+    return out;
+  }
+
+  async createGroup(init: InitData, body: Record<string, unknown>): Promise<string> {
+    const name = cleanText(body.name, MAX_NAME);
+    const currency = typeof body.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : "EUR";
+    const others = Array.isArray(body.members) ? body.members.slice(0, 30).map((n) => cleanText(n, MAX_NAME)) : [];
+    const me = await this.getMe(init.user.id);
+    const id = randomId();
+    const myMember = randomId();
+    const stmts = [
+      this.db.prepare(`INSERT INTO groups (id, name, currency, invite, created_by) VALUES (?, ?, ?, ?, ?)`).bind(id, name, currency, randomId(12), init.user.id),
+      this.db.prepare(`INSERT INTO members (id, group_id, user_id, name) VALUES (?, ?, ?, ?)`).bind(myMember, id, init.user.id, me.firstName),
+      ...others.map((n) => this.db.prepare(`INSERT INTO members (id, group_id, user_id, name) VALUES (?, ?, NULL, ?)`).bind(randomId(), id, n)),
+    ];
+    await this.db.batch(stmts);
+    if (init.chatInstance && GROUP_CHATS.has(init.chatType ?? "")) await this.tryBindChat(id, init.chatInstance);
+    await this.log(id, init.user.id, "group_created", { name });
+    return id;
+  }
+
+  async updateGroup(groupId: string, userId: number, body: Record<string, unknown>) {
+    await this.requireMember(groupId, userId);
+    if (body.name !== undefined) {
+      const name = cleanText(body.name, MAX_NAME);
+      await this.db.prepare(`UPDATE groups SET name = ? WHERE id = ?`).bind(name, groupId).run();
+      await this.log(groupId, userId, "group_renamed", { name });
+    }
+    if (body.currency !== undefined) {
+      const used = await this.db.prepare(`SELECT 1 FROM expenses WHERE group_id = ? LIMIT 1`).bind(groupId).first();
+      if (used) throw new HttpError(409, "currency_locked");
+      if (typeof body.currency !== "string" || !/^[A-Z]{3}$/.test(body.currency)) throw new HttpError(400, "currency");
+      await this.db.prepare(`UPDATE groups SET currency = ? WHERE id = ?`).bind(body.currency, groupId).run();
+    }
+  }
+
+  /** Joining requires proof of access: the invite link or opening from the group's own chat. */
+  async join(init: InitData, groupId: string, claim: string | null): Promise<string> {
+    const g = await this.groupRow(groupId);
+    const viaInvite = init.startParam === `g_${g.invite}`;
+    const viaChat = !!init.chatInstance && init.chatInstance === g.chat_instance;
+    if (!viaInvite && !viaChat) throw new HttpError(403, "no_access");
+    const existing = await this.myMemberId(groupId, init.user.id);
+    if (existing) return existing;
+    await this.upsertUser(init.user);
+    if (claim) {
+      const r = await this.db
+        .prepare(`UPDATE members SET user_id = ? WHERE id = ? AND group_id = ? AND user_id IS NULL`)
+        .bind(init.user.id, claim, groupId)
+        .run();
+      if (!r.meta.changes) throw new HttpError(409, "claimed");
+      await this.log(groupId, init.user.id, "member_claimed", { member: claim });
+      return claim;
+    }
+    const id = randomId();
+    await this.db.prepare(`INSERT INTO members (id, group_id, user_id, name) VALUES (?, ?, ?, ?)`).bind(id, groupId, init.user.id, init.user.first_name.slice(0, MAX_NAME)).run();
+    await this.log(groupId, init.user.id, "member_joined", { name: init.user.first_name });
+    return id;
+  }
+
+  async addPlaceholder(groupId: string, userId: number, body: Record<string, unknown>): Promise<string> {
+    await this.requireMember(groupId, userId);
+    const name = cleanText(body.name, MAX_NAME);
+    const count = await this.db.prepare(`SELECT COUNT(*) AS n FROM members WHERE group_id = ?`).bind(groupId).first<{ n: number }>();
+    if ((count?.n ?? 0) >= 50) throw new HttpError(400, "too_many");
+    const id = randomId();
+    await this.db.prepare(`INSERT INTO members (id, group_id, user_id, name) VALUES (?, ?, NULL, ?)`).bind(id, groupId, name).run();
+    await this.log(groupId, userId, "member_added", { name });
+    return id;
+  }
+
+  async renameMember(groupId: string, userId: number, memberId: string, body: Record<string, unknown>) {
+    await this.requireMember(groupId, userId);
+    const name = cleanText(body.name, MAX_NAME);
+    await this.db.prepare(`UPDATE members SET name = ? WHERE id = ? AND group_id = ?`).bind(name, memberId, groupId).run();
+  }
+
+  // ---------- expenses ----------
+
+  private async validateExpense(groupId: string, body: Record<string, unknown>): Promise<{ input: ExpenseInput; shares: Share[] }> {
+    const title = cleanText(body.title, MAX_TITLE);
+    const amount = body.amount;
+    if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new HttpError(400, "amount");
+    const mode = body.mode as SplitMode;
+    if (!["equal", "shares", "exact"].includes(mode)) throw new HttpError(400, "mode");
+    const date = isDate(body.date) ? body.date : today();
+    const ids = new Set(
+      (await this.db.prepare(`SELECT id FROM members WHERE group_id = ?`).bind(groupId).all<{ id: string }>()).results.map((r) => r.id),
+    );
+    const payer = String(body.payer ?? "");
+    if (!ids.has(payer)) throw new HttpError(400, "payer");
+    if (!Array.isArray(body.parts)) throw new HttpError(400, "parts");
+    const parts = body.parts.map((p: { member?: unknown; value?: unknown }) => {
+      if (!ids.has(String(p.member)) || typeof p.value !== "number") throw new HttpError(400, "parts");
+      return { member: String(p.member), value: p.value };
+    });
+    let shares: Share[];
+    try {
+      shares = splitAmount(amount, mode, parts);
+    } catch (e) {
+      throw new HttpError(400, `split_${(e as Error).message}`);
+    }
+    return { input: { title, amount, payer, mode, parts, date, recurring: body.recurring === true }, shares };
+  }
+
+  private shareStatements(expenseId: string, input: ExpenseInput, shares: Share[]) {
+    const valueOf = new Map(input.parts.map((p) => [p.member, p.value]));
+    return shares.map((s) =>
+      this.db.prepare(`INSERT INTO shares (expense_id, member_id, amount, value) VALUES (?, ?, ?, ?)`).bind(expenseId, s.member, s.amount, valueOf.get(s.member) ?? 1),
+    );
+  }
+
+  async addExpense(groupId: string, userId: number, body: Record<string, unknown>): Promise<{ id: string; people: number }> {
+    await this.requireMember(groupId, userId);
+    const { input, shares } = await this.validateExpense(groupId, body);
+    const id = randomId();
+    let recurringId: string | null = null;
+    const stmts = [];
+    if (input.recurring) {
+      recurringId = randomId();
+      const day = Number(input.date.slice(8, 10));
+      stmts.push(
+        this.db
+          .prepare(`INSERT INTO recurring (id, group_id, title, amount, payer, mode, parts, day, next_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .bind(recurringId, groupId, input.title, input.amount, input.payer, input.mode, JSON.stringify(input.parts), day, nextMonthDate(input.date, day), userId),
+      );
+    }
+    stmts.push(
+      this.db
+        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, groupId, input.title, input.amount, input.payer, input.mode, input.date, recurringId, userId),
+      ...this.shareStatements(id, input, shares),
+    );
+    await this.db.batch(stmts);
+    await this.log(groupId, userId, "expense_added", { expense: id, title: input.title, amount: input.amount, recurring: !!recurringId });
+    return { id, people: shares.length };
+  }
+
+  async updateExpense(groupId: string, userId: number, expenseId: string, body: Record<string, unknown>) {
+    await this.requireMember(groupId, userId);
+    const old = await this.db.prepare(`SELECT title, amount FROM expenses WHERE id = ? AND group_id = ? AND deleted_at IS NULL`).bind(expenseId, groupId).first<{ title: string; amount: number }>();
+    if (!old) throw new HttpError(404, "expense");
+    const { input, shares } = await this.validateExpense(groupId, body);
+    await this.db.batch([
+      this.db.prepare(`UPDATE expenses SET title = ?, amount = ?, payer = ?, mode = ?, date = ? WHERE id = ?`).bind(input.title, input.amount, input.payer, input.mode, input.date, expenseId),
+      this.db.prepare(`DELETE FROM shares WHERE expense_id = ?`).bind(expenseId),
+      ...this.shareStatements(expenseId, input, shares),
+    ]);
+    await this.log(groupId, userId, "expense_edited", { expense: expenseId, title: input.title, before: old.amount, amount: input.amount });
+  }
+
+  async deleteExpense(groupId: string, userId: number, expenseId: string, restore = false) {
+    await this.requireMember(groupId, userId);
+    const e = await this.db.prepare(`SELECT title, amount FROM expenses WHERE id = ? AND group_id = ?`).bind(expenseId, groupId).first<{ title: string; amount: number }>();
+    if (!e) throw new HttpError(404, "expense");
+    await this.db.prepare(`UPDATE expenses SET deleted_at = ${restore ? "NULL" : "datetime('now')"} WHERE id = ?`).bind(expenseId).run();
+    await this.log(groupId, userId, restore ? "expense_restored" : "expense_deleted", { expense: expenseId, title: e.title, amount: e.amount });
+  }
+
+  async stopRecurring(groupId: string, userId: number, recurringId: string) {
+    await this.requireMember(groupId, userId);
+    const r = await this.db.prepare(`UPDATE recurring SET active = 0 WHERE id = ? AND group_id = ?`).bind(recurringId, groupId).run();
+    if (!r.meta.changes) throw new HttpError(404, "recurring");
+    await this.log(groupId, userId, "recurring_stopped", { recurring: recurringId });
+  }
+
+  // ---------- payments ----------
+
+  async addPayment(groupId: string, userId: number, body: Record<string, unknown>): Promise<{ id: string; status: "pending" | "confirmed"; notifyUser: number | null }> {
+    const mine = await this.requireMember(groupId, userId);
+    const from = String(body.from ?? "");
+    const to = String(body.to ?? "");
+    const amount = body.amount;
+    if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new HttpError(400, "amount");
+    if (from === to) throw new HttpError(400, "same");
+    const rows = (await this.db.prepare(`SELECT id, user_id FROM members WHERE group_id = ? AND id IN (?, ?)`).bind(groupId, from, to).all<{ id: string; user_id: number | null }>()).results;
+    if (rows.length !== 2) throw new HttpError(400, "members");
+    const toRow = rows.find((r) => r.id === to)!;
+    let status: "pending" | "confirmed";
+    if (mine === to) status = "confirmed";
+    else if (mine === from) status = toRow.user_id ? "pending" : "confirmed"; // a placeholder can't confirm
+    else if (!toRow.user_id) status = "confirmed"; // tracking money handed to someone not on Telegram
+    else throw new HttpError(403, "not_party");
+    const id = randomId();
+    await this.db
+      .prepare(`INSERT INTO payments (id, group_id, from_member, to_member, amount, status, created_by, confirmed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ${status === "confirmed" ? "datetime('now')" : "NULL"})`)
+      .bind(id, groupId, from, to, amount, status, userId)
+      .run();
+    await this.log(groupId, userId, status === "confirmed" ? "payment_confirmed" : "payment_added", { payment: id, from, to, amount });
+    return { id, status, notifyUser: status === "pending" ? toRow.user_id : null };
+  }
+
+  async resolvePayment(groupId: string, userId: number, paymentId: string, accept: boolean) {
+    const mine = await this.requireMember(groupId, userId);
+    const p = await this.db.prepare(`SELECT * FROM payments WHERE id = ? AND group_id = ?`).bind(paymentId, groupId).first<Record<string, unknown>>();
+    if (!p || p.status !== "pending") throw new HttpError(404, "payment");
+    // The receiver confirms or rejects; the sender can withdraw.
+    if (accept && p.to_member !== mine) throw new HttpError(403, "not_receiver");
+    if (!accept && p.to_member !== mine && p.from_member !== mine) throw new HttpError(403, "not_party");
+    if (accept) await this.db.prepare(`UPDATE payments SET status = 'confirmed', confirmed_at = datetime('now') WHERE id = ?`).bind(paymentId).run();
+    else await this.db.prepare(`DELETE FROM payments WHERE id = ?`).bind(paymentId).run();
+    await this.log(groupId, userId, accept ? "payment_confirmed" : "payment_rejected", { payment: paymentId, from: p.from_member, to: p.to_member, amount: p.amount });
+  }
+
+  // ---------- state ----------
+
+  private async loadExpenses(groupId: string, includeDeleted: boolean): Promise<Expense[]> {
+    const rows = (
+      await this.db
+        .prepare(`SELECT * FROM expenses WHERE group_id = ? ${includeDeleted ? "" : "AND deleted_at IS NULL"} ORDER BY date DESC, created_at DESC LIMIT 500`)
+        .bind(groupId)
+        .all<Record<string, unknown>>()
+    ).results;
+    const shareRows = (
+      await this.db
+        .prepare(`SELECT s.* FROM shares s JOIN expenses e ON e.id = s.expense_id WHERE e.group_id = ?`)
+        .bind(groupId)
+        .all<{ expense_id: string; member_id: string; amount: number; value: number }>()
+    ).results;
+    const byExpense = new Map<string, { member: string; amount: number; value: number }[]>();
+    for (const s of shareRows) {
+      const list = byExpense.get(s.expense_id) ?? [];
+      list.push({ member: s.member_id, amount: s.amount, value: s.value });
+      byExpense.set(s.expense_id, list);
+    }
+    return rows.map((r) => ({
+      id: r.id as string,
+      title: r.title as string,
+      amount: r.amount as number,
+      payer: r.payer as string,
+      mode: r.mode as SplitMode,
+      date: r.date as string,
+      shares: byExpense.get(r.id as string) ?? [],
+      recurringId: (r.recurring_id as string) ?? null,
+      createdBy: (r.created_by as number) ?? null,
+      deleted: !!r.deleted_at,
+    }));
+  }
+
+  private async loadPayments(groupId: string): Promise<Payment[]> {
+    const rows = (await this.db.prepare(`SELECT * FROM payments WHERE group_id = ? ORDER BY created_at DESC`).bind(groupId).all<Record<string, unknown>>()).results;
+    return rows.map((r) => ({
+      id: r.id as string,
+      from: r.from_member as string,
+      to: r.to_member as string,
+      amount: r.amount as number,
+      status: r.status as "pending" | "confirmed",
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  async balances(groupId: string): Promise<Map<string, number>> {
+    const members = (await this.db.prepare(`SELECT id FROM members WHERE group_id = ?`).bind(groupId).all<{ id: string }>()).results.map((m) => m.id);
+    const expenses = await this.loadExpenses(groupId, false);
+    const payments = (await this.loadPayments(groupId)).filter((p) => p.status === "confirmed");
+    return computeBalances(members, expenses, payments);
+  }
+
+  async groupState(groupId: string, userId: number): Promise<GroupState> {
+    const g = await this.groupRow(groupId);
+    const myMemberId = await this.myMemberId(groupId, userId);
+    const memberRows = (
+      await this.db
+        .prepare(
+          `SELECT m.id, m.name, m.user_id, u.photo_url, u.paypal, u.revolut, u.iban, u.can_dm
+           FROM members m LEFT JOIN users u ON u.id = m.user_id
+           WHERE m.group_id = ? ORDER BY m.created_at, m.rowid`,
+        )
+        .bind(groupId)
+        .all<Record<string, unknown>>()
+    ).results;
+    // Payment details are only visible to members of the group.
+    const visible = !!myMemberId;
+    const members: Member[] = memberRows.map((r) => ({
+      id: r.id as string,
+      name: r.name as string,
+      userId: (r.user_id as number) ?? null,
+      isMe: r.user_id === userId,
+      photo: (r.photo_url as string) ?? null,
+      paypal: visible ? ((r.paypal as string) ?? null) : null,
+      revolut: visible ? ((r.revolut as string) ?? null) : null,
+      iban: visible ? ((r.iban as string) ?? null) : null,
+      canDm: r.can_dm === 1,
+    }));
+    if (!visible) {
+      // Not a member yet: only what is needed to pick "who am I".
+      return {
+        id: groupId,
+        name: g.name as string,
+        currency: g.currency as string,
+        invite: "",
+        boundToChat: !!g.chat_instance,
+        members,
+        myMemberId: null,
+        expenses: [],
+        payments: [],
+        recurring: [],
+        balances: {},
+        plan: [],
+        naiveCount: 0,
+        stats: { myShareMonth: 0, myPaidMonth: 0, groupMonth: 0 },
+      };
+    }
+    const all = await this.loadExpenses(groupId, true);
+    const live = all.filter((e) => !e.deleted);
+    const payments = await this.loadPayments(groupId);
+    const bal = computeBalances(
+      members.map((m) => m.id),
+      live,
+      payments.filter((p) => p.status === "confirmed"),
+    );
+    const recurring: Recurring[] = (
+      await this.db.prepare(`SELECT * FROM recurring WHERE group_id = ? AND active = 1 ORDER BY day`).bind(groupId).all<Record<string, unknown>>()
+    ).results.map((r) => ({
+      id: r.id as string,
+      title: r.title as string,
+      amount: r.amount as number,
+      payer: r.payer as string,
+      mode: r.mode as SplitMode,
+      day: r.day as number,
+      nextDate: r.next_date as string,
+    }));
+    const month = today().slice(0, 7);
+    const monthExpenses = live.filter((e) => e.date.startsWith(month));
+    return {
+      id: groupId,
+      name: g.name as string,
+      currency: g.currency as string,
+      invite: g.invite as string,
+      boundToChat: !!g.chat_instance,
+      members,
+      myMemberId,
+      expenses: all.filter((e) => !e.deleted || all.indexOf(e) < 500),
+      payments,
+      recurring,
+      balances: Object.fromEntries(bal),
+      plan: settle(bal),
+      naiveCount: naiveTransferCount(live),
+      stats: {
+        myShareMonth: monthExpenses.reduce((s, e) => s + (e.shares.find((x) => x.member === myMemberId)?.amount ?? 0), 0),
+        myPaidMonth: monthExpenses.filter((e) => e.payer === myMemberId).reduce((s, e) => s + e.amount, 0),
+        groupMonth: monthExpenses.reduce((s, e) => s + e.amount, 0),
+      },
+    };
+  }
+
+  async activity(groupId: string, userId: number): Promise<Activity[]> {
+    await this.requireMember(groupId, userId);
+    const rows = (
+      await this.db
+        .prepare(
+          `SELECT a.*, u.first_name FROM activity a LEFT JOIN users u ON u.id = a.user_id
+           WHERE a.group_id = ? ORDER BY a.created_at DESC, a.rowid DESC LIMIT 100`,
+        )
+        .bind(groupId)
+        .all<Record<string, unknown>>()
+    ).results;
+    return rows.map((r) => ({
+      id: r.id as string,
+      kind: r.kind as string,
+      userName: (r.first_name as string) ?? null,
+      data: JSON.parse((r.data as string) || "{}"),
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  async memberUser(groupId: string, memberId: string): Promise<{ userId: number | null; name: string; canDm: boolean; lang: Lang } | null> {
+    const r = await this.db
+      .prepare(`SELECT m.name, m.user_id, u.can_dm, u.lang FROM members m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ? AND m.group_id = ?`)
+      .bind(memberId, groupId)
+      .first<Record<string, unknown>>();
+    if (!r) return null;
+    return { userId: (r.user_id as number) ?? null, name: r.name as string, canDm: r.can_dm === 1, lang: pickLang(r.lang as string) };
+  }
+
+  /** Reminders are limited to one per pair every 12 hours. */
+  async canRemind(groupId: string, userId: number, memberId: string): Promise<boolean> {
+    const r = await this.db
+      .prepare(`SELECT 1 FROM activity WHERE group_id = ? AND user_id = ? AND kind = 'reminder' AND json_extract(data, '$.member') = ? AND created_at > datetime('now', '-12 hours')`)
+      .bind(groupId, userId, memberId)
+      .first();
+    return !r;
+  }
+
+  async logReminder(groupId: string, userId: number, memberId: string, viaDm: boolean) {
+    await this.log(groupId, userId, "reminder", { member: memberId, dm: viaDm });
+  }
+
+  // ---------- recurring (cron) ----------
+
+  async dueRecurring(date: string) {
+    return (
+      await this.db.prepare(`SELECT * FROM recurring WHERE active = 1 AND next_date <= ? LIMIT 200`).bind(date).all<Record<string, unknown>>()
+    ).results;
+  }
+
+  /** Creates the expense for one due recurring item and moves it to next month. */
+  async runRecurring(r: Record<string, unknown>): Promise<{ groupId: string; expenseId: string; shares: Share[] } | null> {
+    const groupId = r.group_id as string;
+    const memberIds = new Set(
+      (await this.db.prepare(`SELECT id FROM members WHERE group_id = ?`).bind(groupId).all<{ id: string }>()).results.map((m) => m.id),
+    );
+    const parts = (JSON.parse(r.parts as string) as { member: string; value: number }[]).filter((p) => memberIds.has(p.member));
+    const date = r.next_date as string;
+    const next = nextMonthDate(date, r.day as number);
+    let shares: Share[];
+    try {
+      if (!memberIds.has(r.payer as string)) throw new Error("payer");
+      shares = splitAmount(r.amount as number, r.mode as SplitMode, parts);
+    } catch {
+      await this.db.prepare(`UPDATE recurring SET active = 0 WHERE id = ?`).bind(r.id).run();
+      return null;
+    }
+    const id = randomId();
+    const valueOf = new Map(parts.map((p) => [p.member, p.value]));
+    await this.db.batch([
+      this.db.prepare(`UPDATE recurring SET next_date = ? WHERE id = ? AND next_date = ?`).bind(next, r.id, date),
+      this.db
+        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
+        .bind(id, groupId, r.title, r.amount, r.payer, r.mode, date, r.id),
+      ...shares.map((s) =>
+        this.db.prepare(`INSERT INTO shares (expense_id, member_id, amount, value) VALUES (?, ?, ?, ?)`).bind(id, s.member, s.amount, valueOf.get(s.member) ?? 1),
+      ),
+    ]);
+    await this.log(groupId, null, "recurring_run", { expense: id, title: r.title, amount: r.amount });
+    return { groupId, expenseId: id, shares };
+  }
+}

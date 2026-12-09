@@ -1,0 +1,274 @@
+import { useEffect, useState } from "preact/hooks";
+import type { Expense, GroupState } from "../../../shared/types";
+import { api } from "../api";
+import { money, monthLabel, shortDate } from "../format";
+import { useI18n } from "../i18n";
+import { shareCard } from "../share";
+import { useStore } from "../store";
+import { confirm, haptic, requestWriteAccess } from "../tg";
+import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
+
+export function Group({ id }: { id: string }) {
+  const { t, locale } = useI18n();
+  const toast = useToast();
+  const { groups, loadGroup, putGroup, push, replace, me, setMe, lastAdded, setLastAdded } = useStore();
+  const st = groups[id];
+  const [dmDismissed, setDmDismissed] = useState(false);
+
+  useEffect(() => {
+    loadGroup(id).catch(() => toast(t("error")));
+  }, [id]);
+
+  useEffect(() => {
+    // Opened a kitty we are not part of yet.
+    if (st && !st.myMemberId) replace({ name: "join", id });
+  }, [st?.myMemberId]);
+
+  if (!st || !st.myMemberId) return <div class="spinner" />;
+
+  const fmt = (c: number) => money(c, st.currency, locale);
+  const mine = st.myMemberId;
+  const bal = st.balances[mine] ?? 0;
+  const nameOf = (mid: string) => st.members.find((m) => m.id === mid)?.name ?? "?";
+  const live = st.expenses.filter((e) => !e.deleted);
+  const incoming = st.payments.filter((p) => p.status === "pending" && p.to === mine);
+  const joinedCount = st.members.filter((m) => m.userId).length;
+  const lastAddedHere = lastAdded?.group === id ? live.find((e) => e.id === lastAdded.expense) : undefined;
+
+  const byMonth = new Map<string, Expense[]>();
+  for (const e of live) {
+    const k = e.date.slice(0, 7);
+    byMonth.set(k, [...(byMonth.get(k) ?? []), e]);
+  }
+
+  const resolve = async (pid: string, accept: boolean) => {
+    haptic.tap();
+    try {
+      putGroup(await api.resolvePayment(id, pid, accept));
+      if (accept) haptic.success();
+    } catch {
+      toast(t("error"));
+    }
+  };
+
+  const allowDm = async () => {
+    const ok = await requestWriteAccess();
+    if (ok) {
+      await api.setDm(true).catch(() => {});
+      setMe({ ...me, canDm: true });
+      haptic.success();
+    }
+    setDmDismissed(true);
+  };
+
+  const stopRecurring = async (rid: string, title: string) => {
+    if (!(await confirm(t("stopConfirm", { title })))) return;
+    putGroup(await api.stopRecurring(id, rid));
+  };
+
+  return (
+    <div class="screen">
+      <div class="topbar">
+        <div class="grow">
+          <h2>{st.name}</h2>
+        </div>
+        <button class="icon-btn" aria-label={t("history")} onClick={() => push({ name: "history", id })}>
+          <Icon name="history" />
+        </button>
+        <button class="icon-btn" aria-label={t("settings")} onClick={() => push({ name: "settings", id })}>
+          <Icon name="gear" />
+        </button>
+      </div>
+
+      <div class="section">
+        <div class="hero">
+          <div class="label">{bal > 0 ? t("youAreOwed") : bal < 0 ? t("youOwe") : t("yourBalance")}</div>
+          <div class={`big ${bal > 0 ? "pos" : bal < 0 ? "neg" : ""}`}>{bal === 0 ? t("allEven") : fmt(Math.abs(bal))}</div>
+          <div class="stack" style={{ justifyContent: "center", marginTop: "10px" }}>
+            {st.members.slice(0, 8).map((m) => (
+              <Avatar key={m.id} member={m} size="sm" />
+            ))}
+          </div>
+          <div class="btns">
+            <button class="btn tint" onClick={() => (haptic.tap(), push({ name: "settle", id }))}>
+              <Icon name="check" /> {t("settleUp")}
+            </button>
+            <button class="btn soft" onClick={() => shareCard(st, "summary", t, toast)}>
+              <Icon name="share" /> {t("share")}
+            </button>
+          </div>
+        </div>
+        {st.stats.myShareMonth + st.stats.myPaidMonth > 0 && (
+          <div class="realspend">
+            <Icon name="wallet" />
+            <div class="grow" style={{ flex: 1 }}>
+              <div class="k">{t("myShareMonth")}</div>
+              <div style={{ fontSize: "13px", color: "var(--hint)" }}>
+                {t("myShareDetail", { paid: fmt(st.stats.myPaidMonth), share: fmt(st.stats.myShareMonth) })}
+              </div>
+            </div>
+            <div class="amount">{fmt(st.stats.myShareMonth)}</div>
+          </div>
+        )}
+      </div>
+
+      {incoming.map((p) => (
+        <div class="section" key={p.id}>
+          <div class="banner">
+            <div class="ico">
+              <Icon name="bell" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <b>{t("pendingForYou", { name: nameOf(p.from), amount: fmt(p.amount) })}</b>
+              <div class="btns" style={{ marginTop: "8px" }}>
+                <button class="btn primary sm" onClick={() => resolve(p.id, true)}>
+                  {t("received")}
+                </button>
+                <button class="btn soft sm" onClick={() => resolve(p.id, false)}>
+                  {t("notReceived")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {lastAddedHere && (
+        <div class="section">
+          <div class="banner">
+            <div class="ico">
+              <Icon name="check" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <b>{t("added")}</b>
+              <div class="btns" style={{ marginTop: "8px" }}>
+                <button
+                  class="btn tint sm"
+                  onClick={async () => {
+                    await shareCard(st, "expense", t, toast, { expense: lastAddedHere.id });
+                    setLastAdded(null);
+                  }}
+                >
+                  <Icon name="share" size={16} /> {t("tellGroup")}
+                </button>
+                <button class="btn soft sm" onClick={() => setLastAdded(null)}>
+                  {t("later")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {joinedCount <= 1 && !lastAddedHere && (
+        <div class="section">
+          <div class="banner">
+            <div class="ico">
+              <Icon name="users" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <b>{t("inviteCardTitle")}</b>
+              <p>{t("inviteCardBody")}</p>
+              <button class="btn primary sm" onClick={() => shareCard(st, "invite", t, toast)}>
+                <Icon name="share" size={16} /> {t("inviteButton")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!me.canDm && !dmDismissed && joinedCount > 1 && !lastAddedHere && incoming.length === 0 && (
+        <div class="section">
+          <div class="banner">
+            <div class="ico">
+              <Icon name="bell" />
+            </div>
+            <div style={{ flex: 1 }}>
+              <b>{t("dmTitle")}</b>
+              <p>{t("dmBody")}</p>
+              <div class="btns">
+                <button class="btn tint sm" onClick={allowDm}>
+                  {t("dmButton")}
+                </button>
+                <button class="btn soft sm" onClick={() => setDmDismissed(true)}>
+                  {t("later")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {st.recurring.length > 0 && (
+        <Section head={t("monthly")}>
+          {st.recurring.map((r) => (
+            <div class="row" key={r.id}>
+              <div class="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
+                <Icon name="repeat" size={15} />
+              </div>
+              <div class="grow">
+                <div class="title">{r.title}</div>
+                <div class="sub">
+                  {fmt(r.amount)} · {t("monthlyDay", { day: r.day })}
+                </div>
+              </div>
+              <button class="btn soft sm" onClick={() => stopRecurring(r.id, r.title)}>
+                {t("stop")}
+              </button>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {live.length === 0 ? (
+        <div class="section empty">
+          <Mascot />
+          <b>{t("noExpenses")}</b>
+          <p>{t("noExpensesBody")}</p>
+        </div>
+      ) : (
+        [...byMonth.entries()].map(([month, list]) => (
+          <div key={month}>
+            <div class="month">{monthLabel(month, locale)}</div>
+            <div class="section">
+              {list.map((e) => (
+                <ExpenseRow key={e.id} e={e} st={st} onOpen={() => push({ name: "expense", id, expenseId: e.id })} />
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+
+      <MainAction text={t("addExpense")} onClick={() => push({ name: "expense", id })} />
+    </div>
+  );
+}
+
+function ExpenseRow({ e, st, onOpen }: { e: Expense; st: GroupState; onOpen: () => void }) {
+  const { t, locale } = useI18n();
+  const fmt = (c: number) => money(c, st.currency, locale);
+  const mine = st.myMemberId!;
+  const payer = st.members.find((m) => m.id === e.payer);
+  const myShare = e.shares.find((s) => s.member === mine)?.amount ?? 0;
+  let side: preact.JSX.Element;
+  if (e.payer === mine) side = <div class="sub pos">{t("youLent", { amount: fmt(e.amount - myShare) })}</div>;
+  else if (myShare > 0) side = <div class="sub neg">{t("yourPart", { amount: fmt(myShare) })}</div>;
+  else side = <div class="sub">{t("notInvolved")}</div>;
+  return (
+    <button class="row" onClick={() => (haptic.tap(), onOpen())}>
+      {payer ? <Avatar member={payer} /> : <div class="avatar" />}
+      <div class="grow">
+        <div class="title">
+          {e.recurringId && <Icon name="repeat" size={14} />} {e.title}
+        </div>
+        <div class="sub">
+          {e.payer === mine ? t("youPaid") : t("paidBy", { name: payer?.name ?? "?" })} · {shortDate(e.date, locale)}
+        </div>
+      </div>
+      <div class="end">
+        <div class="amount">{fmt(e.amount)}</div>
+        {side}
+      </div>
+    </button>
+  );
+}

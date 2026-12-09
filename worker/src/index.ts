@@ -1,0 +1,96 @@
+// Pari Worker: serves the Mini App, its API, the bot webhook and the daily job.
+import { handleApi } from "./api";
+import { webhookSecret } from "./auth";
+import { configureBot, handleUpdate, money, openKeyboard } from "./bot";
+import type { Env } from "./env";
+import { migrate } from "./schema";
+import { Service, today } from "./service";
+import { Bot, escapeHtml } from "./telegram";
+import { TEXTS } from "./texts";
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+};
+
+export default {
+  async fetch(req: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    // The Mini App lives wherever this Worker is served (workers.dev or a custom domain).
+    const env: Env = { ...rawEnv, APP_URL: rawEnv.APP_URL || url.origin };
+    const path = url.pathname;
+
+    if (path.startsWith("/api/") || path === "/tg/webhook" || path === "/setup" || path === "/health") {
+      if (!env.BOT_TOKEN) return new Response("BOT_TOKEN secret is missing", { status: 503 });
+      await migrate(env.DB);
+      const svc = new Service(env.DB);
+      const bot = new Bot(env.BOT_TOKEN);
+
+      if (path === "/health") return new Response("ok");
+
+      if (path === "/tg/webhook" && req.method === "POST") {
+        if (req.headers.get("x-telegram-bot-api-secret-token") !== (await webhookSecret(env.BOT_TOKEN))) {
+          return new Response("forbidden", { status: 403 });
+        }
+        const update = await req.json();
+        // Answer Telegram at once; do the work in the background.
+        ctx.waitUntil(handleUpdate(env, bot, svc, update as never).catch((e) => console.error("update", e)));
+        return new Response("ok");
+      }
+
+      if (path === "/setup") {
+        // Idempotent: anyone calling it just re-applies the same configuration.
+        try {
+          const done = await configureBot(env, bot);
+          return new Response(`Pari configured: ${done.join(", ")}`);
+        } catch (e) {
+          return new Response(`Setup failed: ${(e as Error).message}`, { status: 500 });
+        }
+      }
+
+      return handleApi(req, env, svc, bot);
+    }
+
+    const res = await env.ASSETS.fetch(req);
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+    return out;
+  },
+
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (!env.BOT_TOKEN) return;
+    await migrate(env.DB);
+    const svc = new Service(env.DB);
+    const bot = new Bot(env.BOT_TOKEN);
+    ctx.waitUntil(runDaily(env, svc, bot));
+  },
+};
+
+/** Creates due recurring expenses and tells each person their share. */
+export async function runDaily(env: Env, svc: Service, bot: Bot): Promise<number> {
+  let created = 0;
+  // Loop so that a missed month (e.g. after downtime) is caught up one step at a time.
+  for (let round = 0; round < 3; round++) {
+    const due = await svc.dueRecurring(today());
+    if (!due.length) break;
+    for (const r of due) {
+      const res = await svc.runRecurring(r);
+      if (!res) continue;
+      created++;
+      for (const s of res.shares) {
+        const who = await svc.memberUser(res.groupId, s.member);
+        if (!who?.userId || !who.canDm) continue;
+        const st = await svc.groupState(res.groupId, who.userId);
+        const lang = who.lang;
+        await bot
+          .tryMessage(
+            who.userId,
+            TEXTS[lang].recurringDm(escapeHtml(st.name), escapeHtml(r.title as string), money(r.amount as number, st.currency, lang), money(s.amount, st.currency, lang)),
+            openKeyboard(env, lang, st.invite),
+          )
+          .catch(() => false);
+      }
+    }
+  }
+  return created;
+}

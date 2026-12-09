@@ -1,0 +1,82 @@
+<p align="center"><img src="brand/banner.png" alt="Pari" width="640"></p>
+
+# Pari
+
+[![CI](https://github.com/emanueletech/pari/actions/workflows/ci.yml/badge.svg)](https://github.com/emanueletech/pari/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1FA37A)](LICENSE)
+[![Telegram](https://img.shields.io/badge/Telegram-@PariCassaBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/PariCassaBot)
+
+**EN** · Pari keeps the shared kitty of a group inside Telegram: flatmates, couples, teams, trips. No sign-up and nothing to download.
+
+- Add an expense in two taps, split equally, by shares or by exact amounts
+- Rent and bills that repeat every month on their own
+- Smart settle: the fewest transfers that make everyone even
+- Pay in one tap with PayPal.me, Revolut.me or a copyable IBAN; the receiver confirms
+- Gentle reminders, a full history with undo, six languages
+
+**IT** · Pari tiene la cassa comune di un gruppo dentro Telegram: coinquilini, coppie, squadre, viaggi. Niente registrazioni, niente app da scaricare.
+
+- Aggiungi una spesa in due tocchi, divisa in parti uguali, per quote o per importi
+- Affitto e bollette che si ripetono da soli ogni mese
+- Saldo intelligente: il minor numero di bonifici per tornare pari
+- Paghi con un tocco tramite PayPal.me, Revolut.me o IBAN da copiare; chi riceve conferma
+- Promemoria gentili, cronologia completa con annullamento, sei lingue
+
+<p align="center">
+  <img src="docs/screenshots/kitty.png" width="190" alt="Kitty">
+  <img src="docs/screenshots/expense.png" width="190" alt="New expense">
+  <img src="docs/screenshots/settle.png" width="190" alt="Settle up">
+  <img src="docs/screenshots/dark.png" width="190" alt="Dark theme">
+</p>
+
+## Come si usa / How to use
+
+| | IT | EN |
+|---|---|---|
+| In a group | Nel gruppo scrivi `@PariCassaBot` e tocca «Apri Pari»: chi la apre entra nella stessa cassa | In the group type `@PariCassaBot` and tap “Open Pari”: everyone who opens it joins the same kitty |
+| From the bot | Apri [@PariCassaBot](https://t.me/PariCassaBot), crea una cassa e condividila nel gruppo | Open [@PariCassaBot](https://t.me/PariCassaBot), create a kitty and share it to the group |
+| People not on Telegram yet | Aggiungili per nome: prendono il loro posto quando aprono Pari | Add them by name: they take their place when they open Pari |
+
+The bot never needs to be a member of the group. The kitty is tied to the chat through the `chat_instance` that Telegram passes to a Mini App opened from a link, and every message in the group is a card shared by a person.
+
+## Architettura / Architecture
+
+One Cloudflare Worker serves everything:
+
+- `web/` · the Mini App (Preact + Vite, Telegram theme colours, native main and back buttons)
+- `worker/src/api.ts` · JSON API; every request is authenticated with the signed Telegram `initData`
+- `worker/src/bot.ts` · bot webhook (`/start`, `/pari`, inline mode) and self-configuration
+- `worker/src/index.ts` · daily cron for monthly expenses and private notifications
+- `worker/src/schema.ts` · D1 schema, migrated automatically on first request
+- `shared/money.ts` · integer-cents splitting and the smart-settle algorithm, used by both sides
+
+Amounts are always integer cents, and leftover cents from a split are handed out deterministically, so every split adds up exactly.
+
+## Sviluppo / Development
+
+```sh
+npm install
+npm test            # unit + API tests on an in-memory D1
+npm run typecheck
+npm run build       # builds the Mini App into dist/
+```
+
+Run it locally with Wrangler (the bot token can be a fake one; Telegram calls will fail, the rest works):
+
+```sh
+echo 'BOT_TOKEN=123456:TEST-token' > .dev.vars
+npx wrangler dev
+node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Telegram user
+```
+
+## Pubblicazione / Deploy
+
+1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`.
+2. `npm run deploy`: Wrangler creates the `pari` D1 database on the first deploy. With Cloudflare Workers Builds, use `npx wrangler deploy --x-provision` as the deploy command.
+3. Set the bot token as a secret: `npx wrangler secret put BOT_TOKEN` (or in the dashboard, Settings → Variables and Secrets).
+4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button. The Worker uses the URL it is reached at; set `APP_URL` only to force another one.
+5. In @BotFather enable inline mode (`/setinline`) and set the same URL as the bot's main Mini App.
+
+## Licenza / License
+
+MIT. See [LICENSE](LICENSE).
