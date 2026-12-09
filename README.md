@@ -23,10 +23,17 @@
 - Promemoria gentili, cronologia completa con annullamento, sei lingue
 
 <p align="center">
-  <img src="docs/screenshots/kitty.png" width="190" alt="Kitty">
-  <img src="docs/screenshots/expense.png" width="190" alt="New expense">
-  <img src="docs/screenshots/settle.png" width="190" alt="Settle up">
-  <img src="docs/screenshots/dark.png" width="190" alt="Dark theme">
+  <img src="docs/screenshots/outer-gruppo.png" width="200" alt="Kitty">
+  <img src="docs/screenshots/outer-spesa.png" width="200" alt="New expense">
+  <img src="docs/screenshots/outer-salda.png" width="200" alt="Settle up">
+  <img src="docs/screenshots/outer-gruppo-dark.png" width="200" alt="Dark theme">
+</p>
+
+Pari adapts to wide screens too: on the unfolded inner display of foldable phones such as iPhone Duo it uses the full width, and in landscape it switches to two columns. It follows Telegram's theme and safe areas.
+
+<p align="center">
+  <img src="docs/screenshots/inner-gruppo.png" width="260" alt="Unfolded display">
+  <img src="docs/screenshots/inner-land-gruppo.png" width="370" alt="Unfolded display, landscape">
 </p>
 
 ## Come si usa / How to use

@@ -80,6 +80,8 @@ export function Group({ id }: { id: string }) {
         </button>
       </div>
 
+      <div class="cols">
+      <div class="col-a">
       <div class="section">
         <div class="hero">
           <div class="label">{bal > 0 ? t("youAreOwed") : bal < 0 ? t("youOwe") : t("yourBalance")}</div>
@@ -199,6 +201,8 @@ export function Group({ id }: { id: string }) {
         </div>
       )}
 
+      </div>
+      <div class="col-b">
       {st.recurring.length > 0 && (
         <Section head={t("monthly")}>
           {st.recurring.map((r) => (
@@ -238,6 +242,9 @@ export function Group({ id }: { id: string }) {
           </div>
         ))
       )}
+
+      </div>
+      </div>
 
       <MainAction text={t("addExpense")} onClick={() => push({ name: "expense", id })} />
     </div>

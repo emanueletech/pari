@@ -98,6 +98,8 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
 
   return (
     <div class="screen">
+      <div class="cols">
+      <div class="col-a">
       <div class="section">
         <div class="amount-input">
           <input
@@ -133,7 +135,9 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
         </div>
       </Section>
 
-      <div class="section-head">{t("split")}</div>
+      </div>
+      <div class="col-b">
+      <div class="section-head first">{t("split")}</div>
       <div class="section">
         <div class="seg" role="tablist">
           {(["equal", "shares", "exact"] as SplitMode[]).map((m) => (
@@ -198,6 +202,9 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
           {t("deleteExpense")}
         </button>
       )}
+
+      </div>
+      </div>
 
       <MainAction text={editing ? t("saveButton") : t("addButton")} onClick={submit} loading={busy} />
     </div>
