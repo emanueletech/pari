@@ -29,7 +29,7 @@
   <img src="docs/screenshots/outer-gruppo-dark.png" width="200" alt="Dark theme">
 </p>
 
-Pari adapts to wide screens too: on the unfolded inner display of foldable phones such as iPhone Duo it uses the full width, and in landscape it switches to two columns. It follows Telegram's theme and safe areas.
+Pari adapts to wide screens too: on the unfolded inner display of foldable phones such as iPhone Duo it uses the full width, and in landscape it switches to two columns. It follows Telegram's theme and safe areas, so nothing ends up under the camera or the fold.
 
 <p align="center">
   <img src="docs/screenshots/inner-gruppo.png" width="260" alt="Unfolded display">
