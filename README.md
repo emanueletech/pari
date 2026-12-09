@@ -32,9 +32,11 @@
 Pari adapts to wide screens too: on the unfolded inner display of foldable phones such as iPhone Duo it uses the full width, and in landscape it switches to two columns. It follows Telegram's theme and safe areas, so nothing ends up under the camera or the fold.
 
 <p align="center">
-  <img src="docs/screenshots/inner-gruppo.png" width="260" alt="Unfolded display">
-  <img src="docs/screenshots/inner-land-gruppo.png" width="370" alt="Unfolded display, landscape">
+  <img src="docs/screenshots/inner-gruppo.png" width="290" alt="Unfolded display">
+  <img src="docs/screenshots/inner-land-gruppo.png" width="400" alt="Unfolded display, landscape">
 </p>
+
+<sub>Device frames: Apple Design Resources product bezels, used under Apple's terms to show the app. They are not covered by this project's license.</sub>
 
 ## Come si usa / How to use
 
@@ -86,4 +88,4 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Licenza / License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The device frames in `docs/screenshots` belong to Apple and are excluded.
