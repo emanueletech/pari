@@ -183,4 +183,12 @@ export const fr: Dict = {
   addedTold: "Dépense ajoutée : le groupe a été prévenu",
   act_chat_linked: "{who} a lié le groupe Telegram {title}",
   act_chat_unlinked: "{who} a délié le groupe Telegram",
+  deleteKitty: "Supprimer la cagnotte",
+  deleteKittyConfirm: "Supprimer « {name} » pour tout le monde ? Dépenses, paiements et historique seront effacés et ne pourront pas être récupérés.",
+  deleteConfirmDebts: "Il reste encore {amount} à régler. Supprimer quand même « {name} » pour tout le monde ? Dépenses, paiements et historique seront effacés et ne pourront pas être récupérés.",
+  leaveKitty: "Quitter la cagnotte",
+  leaveConfirm: "Quitter « {name} » ? Ton nom et tes dépenses restent dans la cagnotte, les comptes des autres ne changent pas. Tu pourras revenir avec l'invitation.",
+  kittyDeleted: "Cagnotte supprimée",
+  kittyLeft: "Tu as quitté la cagnotte",
+  act_member_left: "{name} a quitté la cagnotte",
 };

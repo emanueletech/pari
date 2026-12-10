@@ -334,6 +334,39 @@ describe("group news", () => {
   });
 });
 
+describe("delete and leave", () => {
+  it("lets the creator delete the kitty and others leave it", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.isOwner).toBe(true);
+    const [m, g, l] = st.members.map((x) => x.id);
+    await api(giulia, "POST", `/groups/${gid}/join`, { claim: g });
+    const parts = [m, g, l].map((id) => ({ member: id, value: 1 }));
+    await api(giulia, "POST", `/groups/${gid}/expenses`, { title: "Spesa", amount: 3000, payer: g, mode: "equal", parts, date: today() });
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -100, type: "supergroup", title: "Casa" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: `/start g_${st.invite}` } });
+
+    // Giulia can't delete; she can leave, and her expense stays.
+    expect((await api(giulia, "DELETE", `/groups/${gid}`)).status).toBe(403);
+    expect((await api(giulia, "POST", `/groups/${gid}/leave`)).status).toBe(200);
+    expect((await api<Bootstrap>(giulia, "GET", "/bootstrap")).data.groups).toHaveLength(0);
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.members.find((x) => x.id === g)?.userId).toBeNull();
+    expect(st.balances[g]).toBe(2000);
+    // The creator can't just leave.
+    expect((await api(marco, "POST", `/groups/${gid}/leave`)).status).toBe(409);
+
+    expect((await api(marco, "DELETE", `/groups/${gid}`)).status).toBe(200);
+    expect((await api(marco, "GET", `/groups/${gid}`)).status).toBe(404);
+    expect((await api<Bootstrap>(marco, "GET", "/bootstrap")).data.groups).toHaveLength(0);
+    const last = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!;
+    expect(String(last.params.text)).toContain("ha eliminato la cassa");
+    for (const table of ["expenses", "shares", "members", "payments", "activity"]) {
+      const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
+      expect(n?.n).toBe(0);
+    }
+  });
+});
+
 describe("texts", () => {
   it("fit Telegram's limits", () => {
     for (const t of Object.values(TEXTS)) {

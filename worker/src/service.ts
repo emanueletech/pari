@@ -308,6 +308,32 @@ export class Service {
     }
   }
 
+  /** Only the creator can delete a kitty; everything in it goes. Returns its name for the goodbye message. */
+  async deleteGroup(groupId: string, userId: number): Promise<{ name: string }> {
+    const g = await this.groupRow(groupId);
+    if (g.created_by !== userId) throw new HttpError(403, "not_owner");
+    const expenses = `SELECT id FROM expenses WHERE group_id = ?`;
+    await this.db.batch([
+      this.db.prepare(`DELETE FROM shares WHERE expense_id IN (${expenses})`).bind(groupId),
+      this.db.prepare(`DELETE FROM expenses WHERE group_id = ?`).bind(groupId),
+      this.db.prepare(`DELETE FROM payments WHERE group_id = ?`).bind(groupId),
+      this.db.prepare(`DELETE FROM recurring WHERE group_id = ?`).bind(groupId),
+      this.db.prepare(`DELETE FROM activity WHERE group_id = ?`).bind(groupId),
+      this.db.prepare(`DELETE FROM members WHERE group_id = ?`).bind(groupId),
+      this.db.prepare(`DELETE FROM groups WHERE id = ?`).bind(groupId),
+    ]);
+    return { name: g.name as string };
+  }
+
+  /** Leaving keeps your name and expenses as a placeholder, so nobody else's balance changes. */
+  async leaveGroup(groupId: string, userId: number): Promise<void> {
+    const g = await this.groupRow(groupId);
+    if (g.created_by === userId) throw new HttpError(409, "owner_cannot_leave");
+    const member = await this.requireMember(groupId, userId);
+    await this.db.prepare(`UPDATE members SET user_id = NULL WHERE id = ?`).bind(member).run();
+    await this.log(groupId, userId, "member_left", { member });
+  }
+
   /** Joining requires proof of access: the invite link or opening from the group's own chat. */
   async join(init: InitData, groupId: string, claim: string | null): Promise<string> {
     const g = await this.groupRow(groupId);
@@ -568,6 +594,7 @@ export class Service {
         invite: "",
         boundToChat: !!g.chat_instance,
         chat: null,
+        isOwner: false,
         members,
         myMemberId: null,
         expenses: [],
@@ -607,6 +634,7 @@ export class Service {
       invite: g.invite as string,
       boundToChat: !!g.chat_instance,
       chat: g.tg_chat_id ? { title: (g.tg_chat_title as string) ?? null, notify: g.notify === 1 } : null,
+      isOwner: g.created_by === userId,
       members,
       myMemberId,
       expenses: all.filter((e) => !e.deleted || all.indexOf(e) < 500),

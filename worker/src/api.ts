@@ -55,6 +55,18 @@ async function route(method: string, path: string, init: InitData, body: Record<
     await svc.updateGroup(gid, uid, body);
     return json(await svc.groupState(gid, uid));
   }
+  if (method === "DELETE" && sub === "") {
+    await svc.requireMember(gid, uid);
+    const target = await svc.chatTarget(gid);
+    const st = await svc.groupState(gid, uid);
+    const { name } = await svc.deleteGroup(gid, uid);
+    if (target) await bot.tryMessage(target.chatId, TEXTS[target.lang].noticeKittyDeleted(me(st), escapeHtml(name))).catch(() => false);
+    return json({ ok: true });
+  }
+  if (method === "POST" && sub === "leave") {
+    await svc.leaveGroup(gid, uid);
+    return json({ ok: true });
+  }
   if (method === "GET" && sub === "activity") return json(await svc.activity(gid, uid));
   if (method === "POST" && sub === "join") {
     await svc.join(init, gid, typeof body.claim === "string" ? body.claim : null);

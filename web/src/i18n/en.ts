@@ -181,6 +181,14 @@ export const en = {
   addedTold: "Expense added: the group has been told",
   act_chat_linked: "{who} linked the Telegram group {title}",
   act_chat_unlinked: "{who} unlinked the Telegram group",
+  deleteKitty: "Delete kitty",
+  deleteKittyConfirm: "Delete «{name}» for everyone? Expenses, payments and history will be erased and can't be recovered.",
+  deleteConfirmDebts: "There are still {amount} to settle. Delete «{name}» for everyone anyway? Expenses, payments and history will be erased and can't be recovered.",
+  leaveKitty: "Leave kitty",
+  leaveConfirm: "Leave «{name}»? Your name and expenses stay in the kitty, so nobody else's balance changes. You can come back with the invite.",
+  kittyDeleted: "Kitty deleted",
+  kittyLeft: "You left the kitty",
+  act_member_left: "{name} left the kitty",
 };
 
 export type Dict = typeof en;

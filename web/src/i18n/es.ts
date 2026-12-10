@@ -183,4 +183,12 @@ export const es: Dict = {
   addedTold: "Gasto añadido: se ha avisado al grupo",
   act_chat_linked: "{who} vinculó el grupo de Telegram {title}",
   act_chat_unlinked: "{who} desvinculó el grupo de Telegram",
+  deleteKitty: "Eliminar bote",
+  deleteKittyConfirm: "¿Eliminar «{name}» para todos? Los gastos, pagos e historial se borrarán y no se podrán recuperar.",
+  deleteConfirmDebts: "Todavía quedan {amount} por saldar. ¿Eliminar «{name}» para todos igualmente? Los gastos, pagos e historial se borrarán y no se podrán recuperar.",
+  leaveKitty: "Salir del bote",
+  leaveConfirm: "¿Salir de «{name}»? Tu nombre y tus gastos se quedan en el bote, así las cuentas de los demás no cambian. Puedes volver con la invitación.",
+  kittyDeleted: "Bote eliminado",
+  kittyLeft: "Has salido del bote",
+  act_member_left: "{name} salió del bote",
 };

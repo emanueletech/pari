@@ -183,4 +183,12 @@ export const it: Dict = {
   addedTold: "Spesa aggiunta: il gruppo è stato avvisato",
   act_chat_linked: "{who} ha collegato il gruppo Telegram {title}",
   act_chat_unlinked: "{who} ha scollegato il gruppo Telegram",
+  deleteKitty: "Elimina cassa",
+  deleteKittyConfirm: "Eliminare «{name}» per tutti? Spese, pagamenti e cronologia verranno cancellati e non si potranno recuperare.",
+  deleteConfirmDebts: "Ci sono ancora {amount} da saldare. Eliminare comunque «{name}» per tutti? Spese, pagamenti e cronologia verranno cancellati e non si potranno recuperare.",
+  leaveKitty: "Esci dalla cassa",
+  leaveConfirm: "Uscire da «{name}»? Il tuo nome e le tue spese restano nella cassa, così i conti degli altri non cambiano. Puoi rientrare con l'invito.",
+  kittyDeleted: "Cassa eliminata",
+  kittyLeft: "Sei uscito dalla cassa",
+  act_member_left: "{name} è uscito dalla cassa",
 };

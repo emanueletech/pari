@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { CURRENCIES } from "../../../shared/money";
 import { LANGS, type Lang } from "../../../shared/types";
 import { api, ApiError } from "../api";
+import { money } from "../format";
 import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
@@ -9,9 +10,9 @@ import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Section, Switch, useToast } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
-  const { me, setMe, groups, putGroup, refreshList } = useStore();
+  const { me, setMe, groups, putGroup, refreshList, reset } = useStore();
   const st = id ? groups[id] : undefined;
 
   const [paypal, setPaypal] = useState(me.paypal ?? "");
@@ -77,6 +78,27 @@ export function Settings({ id }: { id?: string }) {
     try {
       putGroup(await api.updateGroup(st.id, { unlinkChat: true }));
     } catch {
+      toast(t("error"));
+    }
+  };
+
+  const removeKitty = async () => {
+    if (!st) return;
+    let question: string;
+    if (st.isOwner) {
+      const open = Object.values(st.balances).reduce((sum, b) => sum + (b > 0 ? b : 0), 0);
+      question = open > 0 ? t("deleteConfirmDebts", { name: st.name, amount: money(open, st.currency, locale) }) : t("deleteKittyConfirm", { name: st.name });
+    } else question = t("leaveConfirm", { name: st.name });
+    if (!(await confirm(question))) return;
+    try {
+      if (st.isOwner) await api.deleteGroup(st.id);
+      else await api.leaveGroup(st.id);
+      haptic.success();
+      await refreshList().catch(() => {});
+      reset({ name: "home" });
+      toast(st.isOwner ? t("kittyDeleted") : t("kittyLeft"));
+    } catch {
+      haptic.error();
       toast(t("error"));
     }
   };
@@ -196,6 +218,12 @@ export function Settings({ id }: { id?: string }) {
           )}
         </div>
       </Section>
+
+      {st && (
+        <button class="btn danger block" style={{ marginBottom: "16px" }} onClick={removeKitty}>
+          {st.isOwner ? t("deleteKitty") : t("leaveKitty")}
+        </button>
+      )}
 
       <MainAction text={t("save")} onClick={save} loading={busy} />
     </div>

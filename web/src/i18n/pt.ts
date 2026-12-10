@@ -183,4 +183,12 @@ export const pt: Dict = {
   addedTold: "Despesa adicionada: o grupo foi avisado",
   act_chat_linked: "{who} ligou o grupo do Telegram {title}",
   act_chat_unlinked: "{who} desligou o grupo do Telegram",
+  deleteKitty: "Excluir vaquinha",
+  deleteKittyConfirm: "Excluir «{name}» para todos? Gastos, pagamentos e histórico serão apagados e não poderão ser recuperados.",
+  deleteConfirmDebts: "Ainda faltam {amount} para acertar. Excluir «{name}» para todos mesmo assim? Gastos, pagamentos e histórico serão apagados e não poderão ser recuperados.",
+  leaveKitty: "Sair da vaquinha",
+  leaveConfirm: "Sair de «{name}»? Seu nome e seus gastos continuam na vaquinha, assim as contas dos outros não mudam. Você pode voltar com o convite.",
+  kittyDeleted: "Vaquinha excluída",
+  kittyLeft: "Você saiu da vaquinha",
+  act_member_left: "{name} saiu da vaquinha",
 };

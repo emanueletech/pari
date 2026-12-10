@@ -93,6 +93,8 @@ export interface GroupState {
   boundToChat: boolean;
   /** Telegram group where the bot posts this kitty's news (null: not linked) */
   chat: { title: string | null; notify: boolean } | null;
+  /** The caller created this kitty (and can delete it) */
+  isOwner: boolean;
   members: Member[];
   myMemberId: string | null;
   expenses: Expense[];
