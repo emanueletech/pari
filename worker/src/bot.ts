@@ -37,7 +37,10 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
   done.push("texts");
   await bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Pari", web_app: { url: env.APP_URL } } });
   done.push("menu");
-  if (avatar) {
+  const me = avatar ? await bot.call<{ id: number }>("getMe") : null;
+  const photos = me ? await bot.call<{ total_count: number }>("getUserProfilePhotos", { user_id: me.id, limit: 1 }) : null;
+  if (avatar && photos?.total_count === 0) {
+    // Only when the bot has no photo yet, so this public endpoint can't be used to stack photos.
     // The mascot, served by this Worker, becomes the bot's profile photo.
     const form = new FormData();
     form.append("photo", JSON.stringify({ type: "static", photo: "attach://mascot" }));
