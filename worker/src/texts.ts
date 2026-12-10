@@ -20,6 +20,14 @@ export interface BotTexts {
   remindDm: (from: string, group: string, amount: string, to: string) => string;
   recurringDm: (group: string, title: string, amount: string, share: string) => string;
   paymentDm: (from: string, amount: string, group: string) => string;
+  groupOpen: string;
+  chatLinked: (group: string) => string;
+  chatLinkFailed: string;
+  noticeExpense: (who: string, title: string, amount: string, payer: string, people: number) => string;
+  noticeEdited: (who: string, title: string, before: string, after: string) => string;
+  noticeDeleted: (who: string, title: string, amount: string) => string;
+  noticePayment: (from: string, to: string, amount: string) => string;
+  noticeRecurring: (title: string, amount: string, people: number) => string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -52,6 +60,14 @@ const it: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} ti ricorda che in <b>${g}</b> devi ${a} a ${to}.`,
   recurringDm: (g, t, a, s) => `🔁 In <b>${g}</b> è stata aggiunta la spesa ricorrente <b>${t}</b> (${a}). La tua quota: ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} dice di averti pagato ${a} in <b>${g}</b>. Apri Pari per confermare.`,
+  groupOpen: "🪙 Tocca «Apri Pari» per aprire la cassa di questo gruppo. Da lì in poi segnalo qui ogni nuova spesa e ogni pagamento.",
+  chatLinked: (g) => `✅ Questo gruppo è collegato alla cassa <b>${g}</b>.\nDa ora segnalo qui ogni nuova spesa e ogni pagamento.`,
+  chatLinkFailed: "Non riesco a collegare la cassa: aprila da Pari e riprova da Impostazioni → Avvisi nel gruppo.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> ha aggiunto <b>${t}</b>: ${a}\nPagato da ${p} · diviso tra ${n} ${n === 1 ? "persona" : "persone"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> ha modificato <b>${t}</b>: ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> ha eliminato <b>${t}</b> (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> ha dato ${a} a <b>${to}</b>`,
+  noticeRecurring: (t, a, n) => `🔁 Aggiunta in automatico <b>${t}</b>: ${a}, divisa tra ${n} ${n === 1 ? "persona" : "persone"}`,
 };
 
 const en: BotTexts = {
@@ -75,6 +91,14 @@ const en: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} reminds you that in <b>${g}</b> you owe ${a} to ${to}.`,
   recurringDm: (g, t, a, s) => `🔁 The recurring expense <b>${t}</b> (${a}) was added in <b>${g}</b>. Your share: ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} says they paid you ${a} in <b>${g}</b>. Open Pari to confirm.`,
+  groupOpen: "🪙 Tap «Open Pari» to open this group's kitty. From then on I'll post every new expense and payment here.",
+  chatLinked: (g) => `✅ This group is now linked to the kitty <b>${g}</b>.\nI'll post every new expense and payment here.`,
+  chatLinkFailed: "I couldn't link the kitty: open it in Pari and try again from Settings → Group notifications.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> added <b>${t}</b>: ${a}\nPaid by ${p} · split between ${n} ${n === 1 ? "person" : "people"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> changed <b>${t}</b>: ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> deleted <b>${t}</b> (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> paid ${a} to <b>${to}</b>`,
+  noticeRecurring: (t, a, n) => `🔁 Added automatically: <b>${t}</b>, ${a}, split between ${n} ${n === 1 ? "person" : "people"}`,
 };
 
 const es: BotTexts = {
@@ -98,6 +122,14 @@ const es: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} te recuerda que en <b>${g}</b> debes ${a} a ${to}.`,
   recurringDm: (g, t, a, s) => `🔁 Se añadió el gasto recurrente <b>${t}</b> (${a}) en <b>${g}</b>. Tu parte: ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} dice que te pagó ${a} en <b>${g}</b>. Abre Pari para confirmarlo.`,
+  groupOpen: "🪙 Toca «Abrir Pari» para abrir el bote de este grupo. A partir de ahí aviso aquí de cada gasto y cada pago.",
+  chatLinked: (g) => `✅ Este grupo está vinculado al bote <b>${g}</b>.\nDesde ahora aviso aquí de cada gasto nuevo y cada pago.`,
+  chatLinkFailed: "No he podido vincular el bote: ábrelo en Pari e inténtalo de nuevo desde Ajustes → Avisos en el grupo.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> añadió <b>${t}</b>: ${a}\nPagado por ${p} · dividido entre ${n} ${n === 1 ? "persona" : "personas"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> modificó <b>${t}</b>: ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> eliminó <b>${t}</b> (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> pagó ${a} a <b>${to}</b>`,
+  noticeRecurring: (t, a, n) => `🔁 Añadido automáticamente: <b>${t}</b>, ${a}, dividido entre ${n} ${n === 1 ? "persona" : "personas"}`,
 };
 
 const pt: BotTexts = {
@@ -121,6 +153,14 @@ const pt: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} lembra que em <b>${g}</b> você deve ${a} a ${to}.`,
   recurringDm: (g, t, a, s) => `🔁 A despesa recorrente <b>${t}</b> (${a}) foi adicionada em <b>${g}</b>. Sua parte: ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} diz que pagou ${a} a você em <b>${g}</b>. Abra o Pari para confirmar.`,
+  groupOpen: "🪙 Toque em «Abrir Pari» para abrir a vaquinha deste grupo. A partir daí aviso aqui cada gasto e cada pagamento.",
+  chatLinked: (g) => `✅ Este grupo está ligado à vaquinha <b>${g}</b>.\nA partir de agora aviso aqui cada gasto novo e cada pagamento.`,
+  chatLinkFailed: "Não consegui ligar a vaquinha: abra-a no Pari e tente de novo em Ajustes → Avisos no grupo.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> adicionou <b>${t}</b>: ${a}\nPago por ${p} · dividido entre ${n} ${n === 1 ? "pessoa" : "pessoas"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> alterou <b>${t}</b>: ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> excluiu <b>${t}</b> (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> pagou ${a} a <b>${to}</b>`,
+  noticeRecurring: (t, a, n) => `🔁 Adicionado automaticamente: <b>${t}</b>, ${a}, dividido entre ${n} ${n === 1 ? "pessoa" : "pessoas"}`,
 };
 
 const de: BotTexts = {
@@ -144,6 +184,14 @@ const de: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} erinnert dich: In <b>${g}</b> schuldest du ${to} ${a}.`,
   recurringDm: (g, t, a, s) => `🔁 In <b>${g}</b> wurde die wiederkehrende Ausgabe <b>${t}</b> (${a}) erfasst. Dein Anteil: ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} sagt, dass er/sie dir in <b>${g}</b> ${a} bezahlt hat. Öffne Pari zum Bestätigen.`,
+  groupOpen: "🪙 Tippe auf «Pari öffnen», um die Kasse dieser Gruppe zu öffnen. Danach melde ich hier jede neue Ausgabe und jede Zahlung.",
+  chatLinked: (g) => `✅ Diese Gruppe ist mit der Kasse <b>${g}</b> verbunden.\nAb jetzt melde ich hier jede neue Ausgabe und jede Zahlung.`,
+  chatLinkFailed: "Ich konnte die Kasse nicht verbinden: Öffne sie in Pari und versuche es unter Einstellungen → Hinweise in der Gruppe erneut.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> hat <b>${t}</b> hinzugefügt: ${a}\nBezahlt von ${p} · geteilt durch ${n} ${n === 1 ? "Person" : "Personen"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> hat <b>${t}</b> geändert: ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> hat <b>${t}</b> gelöscht (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> hat <b>${to}</b> ${a} gezahlt`,
+  noticeRecurring: (t, a, n) => `🔁 Automatisch hinzugefügt: <b>${t}</b>, ${a}, geteilt durch ${n} ${n === 1 ? "Person" : "Personen"}`,
 };
 
 const fr: BotTexts = {
@@ -167,6 +215,14 @@ const fr: BotTexts = {
   remindDm: (f, g, a, to) => `🔔 ${f} te rappelle que dans <b>${g}</b> tu dois ${a} à ${to}.`,
   recurringDm: (g, t, a, s) => `🔁 La dépense récurrente <b>${t}</b> (${a}) a été ajoutée dans <b>${g}</b>. Ta part : ${s}.`,
   paymentDm: (f, a, g) => `💸 ${f} dit t'avoir payé ${a} dans <b>${g}</b>. Ouvre Pari pour confirmer.`,
+  groupOpen: "🪙 Touche « Ouvrir Pari » pour ouvrir la cagnotte de ce groupe. Ensuite je signale ici chaque nouvelle dépense et chaque paiement.",
+  chatLinked: (g) => `✅ Ce groupe est lié à la cagnotte <b>${g}</b>.\nDésormais je signale ici chaque nouvelle dépense et chaque paiement.`,
+  chatLinkFailed: "Je n'ai pas pu lier la cagnotte : ouvre-la dans Pari et réessaie depuis Réglages → Avis dans le groupe.",
+  noticeExpense: (w, t, a, p, n) => `🧾 <b>${w}</b> a ajouté <b>${t}</b> : ${a}\nPayé par ${p} · partagé entre ${n} ${n === 1 ? "personne" : "personnes"}`,
+  noticeEdited: (w, t, b, a) => `✏️ <b>${w}</b> a modifié <b>${t}</b> : ${b} → ${a}`,
+  noticeDeleted: (w, t, a) => `🗑 <b>${w}</b> a supprimé <b>${t}</b> (${a})`,
+  noticePayment: (f, to, a) => `💸 <b>${f}</b> a payé ${a} à <b>${to}</b>`,
+  noticeRecurring: (t, a, n) => `🔁 Ajouté automatiquement : <b>${t}</b>, ${a}, partagé entre ${n} ${n === 1 ? "personne" : "personnes"}`,
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };

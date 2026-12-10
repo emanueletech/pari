@@ -5,6 +5,13 @@ export const money = (cents: number, currency: string, locale: string) => format
 /** Amount as plain decimal for inputs and payment links: 1234 -> "12.34" */
 export const decimal = (cents: number) => (cents / 100).toFixed(2);
 
+/**
+ * Revolut.me link with amount and currency already filled in (amount in minor units, as Revolut
+ * expects: 1234 = 12.34). Revolut doesn't document these parameters; if ignored, the payer types it.
+ */
+export const revolutLink = (tag: string, cents: number, currency: string, note: string) =>
+  `https://revolut.me/${encodeURIComponent(tag)}?currency=${currency}&amount=${cents}&note=${encodeURIComponent(`Pari · ${note}`.slice(0, 60))}`;
+
 /** Amount for an editable input in the user's locale: 1234 -> "12,34" (it) */
 export function inputAmount(cents: number, locale: string): string {
   return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(cents / 100);

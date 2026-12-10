@@ -94,6 +94,23 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS activity_group ON activity(group_id, created_at)`,
   ],
+  [
+    // The Telegram group a kitty posts its news to (the bot must be a member of it).
+    `ALTER TABLE groups ADD COLUMN tg_chat_id INTEGER`,
+    `ALTER TABLE groups ADD COLUMN tg_chat_title TEXT`,
+    `ALTER TABLE groups ADD COLUMN tg_lang TEXT`,
+    `ALTER TABLE groups ADD COLUMN notify INTEGER NOT NULL DEFAULT 1`,
+    `CREATE INDEX IF NOT EXISTS groups_tg_chat ON groups(tg_chat_id)`,
+    // Group chats the bot is in. The token goes in the "Apri Pari" button the bot posts there,
+    // so the Mini App knows which chat it was opened from.
+    `CREATE TABLE IF NOT EXISTS chats (
+      chat_id INTEGER PRIMARY KEY,
+      token TEXT NOT NULL UNIQUE,
+      title TEXT,
+      lang TEXT NOT NULL DEFAULT 'en',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+  ],
 ];
 
 let migrated = false;

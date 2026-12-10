@@ -236,6 +236,104 @@ describe("bot", () => {
   });
 });
 
+describe("group news", () => {
+  const groupMsgs = (chatId: number) => calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === chatId).map((c) => String(c.params.text));
+
+  it("links a kitty from the app (startgroup) and posts expenses, edits, deletions and payments", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.chat).toBeNull();
+    const [m, g, l] = st.members.map((x) => x.id);
+    const parts = [m, g, l].map((id) => ({ member: id, value: 1 }));
+
+    // Not linked yet: nothing goes to any group.
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Pane", amount: 300, payer: m, mode: "equal", parts, date: today() });
+    expect(calls.filter((c) => c.method === "sendMessage")).toHaveLength(0);
+
+    // A stranger can't link someone else's kitty to their chat.
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -500, type: "group", title: "Altro" }, from: { id: 9, first_name: "Eve", language_code: "it" }, text: `/start@PariCassaBot g_${st.invite}` } });
+    expect(groupMsgs(-500)[0]).toContain("Non riesco");
+
+    // Marco adds the bot from the app: Telegram sends "/start g_<invite>" in the group.
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -100, type: "supergroup", title: "Famiglia" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: `/start@PariCassaBot g_${st.invite}` } });
+    expect(groupMsgs(-100)[0]).toContain("Casa Monti");
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.chat).toEqual({ title: "Famiglia", notify: true });
+
+    st = (await api<GroupState & { createdExpense: string }>(marco, "POST", `/groups/${gid}/expenses`, { title: "Bolletta <luce>", amount: 9000, payer: m, mode: "equal", parts, date: today() })).data;
+    const eid = (st as GroupState & { createdExpense: string }).createdExpense;
+    let last = groupMsgs(-100).at(-1)!;
+    expect(last).toContain("<b>Marco</b> ha aggiunto <b>Bolletta &lt;luce&gt;</b>");
+    expect(last).toContain("90,00");
+    expect(last).toContain("diviso tra 3 persone");
+    const keyboard = calls.at(-1)!.params.reply_markup as { inline_keyboard: { url: string }[][] };
+    expect(keyboard.inline_keyboard[0][0].url).toContain(`startapp=g_${st.invite}`);
+
+    await api(marco, "PUT", `/groups/${gid}/expenses/${eid}`, { title: "Bolletta luce", amount: 9300, payer: m, mode: "equal", parts, date: today() });
+    expect(groupMsgs(-100).at(-1)).toContain("→");
+    await api(marco, "DELETE", `/groups/${gid}/expenses/${eid}`);
+    expect(groupMsgs(-100).at(-1)).toContain("ha eliminato");
+
+    await api(marco, "POST", `/groups/${gid}/payments`, { from: l, to: m, amount: 100 });
+    expect(groupMsgs(-100).at(-1)).toContain("<b>Luca</b> ha dato");
+
+    // Notifications can be switched off, and the kitty unlinked.
+    st = (await api<GroupState>(marco, "PATCH", `/groups/${gid}`, { notify: false })).data;
+    expect(st.chat?.notify).toBe(false);
+    const before = groupMsgs(-100).length;
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Caffè", amount: 200, payer: m, mode: "equal", parts, date: today() });
+    expect(groupMsgs(-100)).toHaveLength(before);
+    st = (await api<GroupState>(marco, "PATCH", `/groups/${gid}`, { unlinkChat: true })).data;
+    expect(st.chat).toBeNull();
+  });
+
+  it("links through the /pari button and forgets the chat when the bot is removed", async () => {
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -200, type: "supergroup", title: "Calcetto" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: "/pari" } });
+    const btn = (calls.at(-1)!.params.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0][0].url;
+    const start = btn.split("startapp=")[1];
+    expect(start).toMatch(/^l_/);
+
+    // Opened from that button inside the group: the new kitty is linked to the chat.
+    const opener: Who = { ...marco, chat: "chat-calcetto", start };
+    const boot = await api<Bootstrap>(opener, "GET", "/bootstrap");
+    expect(boot.data.chatWithoutGroup).toBe(true);
+    const gid = (await api<{ id: string }>(opener, "POST", "/groups", { name: "Calcetto", members: ["Luca"] })).data.id;
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.chat?.title).toBe("Calcetto");
+
+    // The same start parameter used outside a group links nothing.
+    const outside: Who = { id: 1, name: "Marco", start };
+    const gid2 = (await api<{ id: string }>(outside, "POST", "/groups", { name: "Altro" })).data.id;
+    expect((await api<GroupState>(marco, "GET", `/groups/${gid2}`)).data.chat).toBeNull();
+
+    // A group that turns into a supergroup keeps its news.
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -200, type: "group" }, migrate_to_chat_id: -100200 } });
+    const [m, l] = st.members.map((x) => x.id);
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Campo", amount: 6000, payer: m, mode: "equal", parts: [m, l].map((id) => ({ member: id, value: 1 })), date: today() });
+    expect(groupMsgs(-100200).at(-1)).toContain("Campo");
+
+    await handleUpdate(env, bot, svc, { my_chat_member: { chat: { id: -100200, type: "supergroup" }, new_chat_member: { status: "kicked" } } });
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.chat).toBeNull();
+  });
+
+  it("stops posting when Telegram says the bot is no longer in the group", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -300, type: "supergroup", title: "X" }, from: { id: 1, first_name: "Marco" }, text: `/start g_${st.invite}` } });
+    bot = new Bot(TOKEN, async (url) => {
+      const method = url.split("/").pop()!;
+      if (method === "sendMessage") return new Response(JSON.stringify({ ok: false, error_code: 403, description: "Forbidden: bot was kicked from the supergroup chat" }));
+      return new Response(JSON.stringify({ ok: true, result: true }));
+    });
+    const [m] = st.members.map((x) => x.id);
+    const res = await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Pane", amount: 300, payer: m, mode: "equal", parts: [{ member: m, value: 1 }], date: today() });
+    expect(res.status).toBe(200);
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.chat).toBeNull();
+  });
+});
+
 describe("texts", () => {
   it("fit Telegram's limits", () => {
     for (const t of Object.values(TEXTS)) {

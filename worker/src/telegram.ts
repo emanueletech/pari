@@ -5,6 +5,7 @@ export class TelegramError extends Error {
     public method: string,
     public code: number,
     public description: string,
+    public parameters: { migrate_to_chat_id?: number; retry_after?: number } = {},
   ) {
     super(`${method}: ${code} ${description}`);
   }
@@ -24,8 +25,8 @@ export class Bot {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(params),
     });
-    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; error_code?: number; description?: string };
-    if (!body.ok) throw new TelegramError(method, body.error_code ?? res.status, body.description ?? "unknown");
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; error_code?: number; description?: string; parameters?: Record<string, number> };
+    if (!body.ok) throw new TelegramError(method, body.error_code ?? res.status, body.description ?? "unknown", body.parameters ?? {});
     return body.result as T;
   }
 

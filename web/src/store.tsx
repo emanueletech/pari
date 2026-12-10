@@ -16,6 +16,8 @@ export type View =
 
 export const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) ?? "PariCassaBot";
 export const inviteLink = (invite: string) => `https://t.me/${BOT_USERNAME}?startapp=g_${invite}`;
+/** Opens Telegram's group picker; once added, the bot links this kitty to the chosen group. */
+export const addToGroupLink = (invite: string) => `https://t.me/${BOT_USERNAME}?startgroup=g_${invite}`;
 
 interface Store {
   me: Me;

@@ -4,9 +4,9 @@ import { LANGS, type Lang } from "../../../shared/types";
 import { api, ApiError } from "../api";
 import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
-import { useStore } from "../store";
-import { haptic, requestWriteAccess } from "../tg";
-import { Avatar, Icon, MainAction, Section, useToast } from "../ui";
+import { addToGroupLink, useStore } from "../store";
+import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
+import { Avatar, Icon, MainAction, Section, Switch, useToast } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
   const { t } = useI18n();
@@ -63,6 +63,24 @@ export function Settings({ id }: { id?: string }) {
     }
   };
 
+  const setNotify = async (on: boolean) => {
+    if (!st) return;
+    try {
+      putGroup(await api.updateGroup(st.id, { notify: on }));
+    } catch {
+      toast(t("error"));
+    }
+  };
+
+  const unlink = async () => {
+    if (!st || !(await confirm(t("groupNewsUnlinkConfirm")))) return;
+    try {
+      putGroup(await api.updateGroup(st.id, { unlinkChat: true }));
+    } catch {
+      toast(t("error"));
+    }
+  };
+
   const allowDm = async () => {
     if (await requestWriteAccess()) {
       await api.setDm(true).catch(() => {});
@@ -108,6 +126,31 @@ export function Settings({ id }: { id?: string }) {
                 {t("addPerson")}
               </button>
             </div>
+          </Section>
+          <Section head={t("groupNews")} foot={t("groupNewsFoot")}>
+            {st.chat ? (
+              <>
+                <div class="row plain">
+                  <div class="grow">
+                    <div class="title">{st.chat.title ? t("groupNewsLinked", { title: st.chat.title }) : t("groupNewsLinkedChat")}</div>
+                    <div class="sub">{t("groupNewsNotify")}</div>
+                  </div>
+                  <Switch on={st.chat.notify} onChange={setNotify} label={t("groupNewsNotify")} />
+                </div>
+                <div class="btns" style={{ paddingTop: "8px" }}>
+                  <button class="btn soft sm" onClick={() => openTelegramLink(addToGroupLink(st.invite))}>
+                    {t("groupNewsChange")}
+                  </button>
+                  <button class="btn soft sm" onClick={unlink}>
+                    {t("groupNewsUnlink")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button class="btn tint block" onClick={() => (haptic.tap(), openTelegramLink(addToGroupLink(st.invite)))}>
+                <Icon name="bell" /> {t("groupNewsAdd")}
+              </button>
+            )}
           </Section>
           <button class="btn soft block" style={{ marginBottom: "6px" }} onClick={() => shareCard(st, "invite", t, toast)}>
             <Icon name="share" /> {t("invite")}

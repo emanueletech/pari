@@ -1,5 +1,5 @@
 import { api } from "../api";
-import { decimal, money } from "../format";
+import { decimal, money, revolutLink } from "../format";
 import { useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { useStore } from "../store";
@@ -133,7 +133,7 @@ export function Settle({ id }: { id: string }) {
                             </button>
                           )}
                           {to.revolut && (
-                            <button class="btn tint sm" onClick={() => openLink(`https://revolut.me/${to.revolut}`)}>
+                            <button class="btn tint sm" onClick={() => openLink(revolutLink(to.revolut!, p.amount, st.currency, st.name))}>
                               {t("revolut")}
                             </button>
                           )}

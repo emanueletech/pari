@@ -91,6 +91,8 @@ export interface GroupState {
   currency: string;
   invite: string;
   boundToChat: boolean;
+  /** Telegram group where the bot posts this kitty's news (null: not linked) */
+  chat: { title: string | null; notify: boolean } | null;
   members: Member[];
   myMemberId: string | null;
   expenses: Expense[];

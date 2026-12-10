@@ -1,7 +1,7 @@
 // HTTP API for the Mini App. Every request carries Telegram initData in the Authorization header.
-import { pickLang } from "../../shared/types";
+import { pickLang, type GroupState } from "../../shared/types";
 import { validateInitData, type InitData } from "./auth";
-import { buildCard, money, openKeyboard, prepareShare, type ShareKind } from "./bot";
+import { buildCard, memberName, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
 import { HttpError, Service } from "./service";
 import { Bot, escapeHtml } from "./telegram";
@@ -70,14 +70,29 @@ async function route(method: string, path: string, init: InitData, body: Record<
   }
   if (method === "POST" && sub === "expenses") {
     const r = await svc.addExpense(gid, uid, body);
-    return json({ ...(await svc.groupState(gid, uid)), createdExpense: r.id });
+    const st = await svc.groupState(gid, uid);
+    const e = st.expenses.find((x) => x.id === r.id);
+    if (e) await tell(env, bot, svc, st, (t, fmt) => t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length));
+    return json({ ...st, createdExpense: r.id });
   }
   if (seg[2] === "expenses" && seg[3]) {
-    if (method === "PUT" && !seg[4]) await svc.updateExpense(gid, uid, seg[3], body);
-    else if (method === "DELETE" && !seg[4]) await svc.deleteExpense(gid, uid, seg[3]);
-    else if (method === "POST" && seg[4] === "restore") await svc.deleteExpense(gid, uid, seg[3], true);
-    else throw new HttpError(404, "route");
-    return json(await svc.groupState(gid, uid));
+    if (method === "PUT" && !seg[4]) {
+      const r = await svc.updateExpense(gid, uid, seg[3], body);
+      const st = await svc.groupState(gid, uid);
+      if (r.before !== r.amount) await tell(env, bot, svc, st, (t, fmt) => t.noticeEdited(me(st), escapeHtml(r.title), fmt(r.before), fmt(r.amount)));
+      return json(st);
+    }
+    if (method === "DELETE" && !seg[4]) {
+      const r = await svc.deleteExpense(gid, uid, seg[3]);
+      const st = await svc.groupState(gid, uid);
+      await tell(env, bot, svc, st, (t, fmt) => t.noticeDeleted(me(st), escapeHtml(r.title), fmt(r.amount)));
+      return json(st);
+    }
+    if (method === "POST" && seg[4] === "restore") {
+      await svc.deleteExpense(gid, uid, seg[3], true);
+      return json(await svc.groupState(gid, uid));
+    }
+    throw new HttpError(404, "route");
   }
   if (method === "DELETE" && seg[2] === "recurring" && seg[3]) {
     await svc.stopRecurring(gid, uid, seg[3]);
@@ -85,6 +100,11 @@ async function route(method: string, path: string, init: InitData, body: Record<
   }
   if (method === "POST" && sub === "payments") {
     const r = await svc.addPayment(gid, uid, body);
+    if (r.status === "confirmed") {
+      const st = await svc.groupState(gid, uid);
+      await tell(env, bot, svc, st, (t, fmt) => t.noticePayment(memberName(st, r.from), memberName(st, r.to), fmt(r.amount)));
+      return json(st);
+    }
     if (r.notifyUser) {
       const target = await svc.getMe(r.notifyUser).catch(() => null);
       const st = await svc.groupState(gid, uid);
@@ -103,8 +123,10 @@ async function route(method: string, path: string, init: InitData, body: Record<
     return json(await svc.groupState(gid, uid));
   }
   if (method === "POST" && seg[2] === "payments" && seg[3] && (seg[4] === "confirm" || seg[4] === "reject")) {
-    await svc.resolvePayment(gid, uid, seg[3], seg[4] === "confirm");
-    return json(await svc.groupState(gid, uid));
+    const p = await svc.resolvePayment(gid, uid, seg[3], seg[4] === "confirm");
+    const st = await svc.groupState(gid, uid);
+    if (seg[4] === "confirm") await tell(env, bot, svc, st, (t, fmt) => t.noticePayment(memberName(st, p.from), memberName(st, p.to), fmt(p.amount)));
+    return json(st);
   }
   if (method === "POST" && sub === "remind") {
     const memberId = String(body.member ?? "");
@@ -147,4 +169,14 @@ async function route(method: string, path: string, init: InitData, body: Record<
     return json({ id: await prepareShare(env, bot, uid, lang, st, text) });
   }
   throw new HttpError(404, "route");
+}
+
+/** The caller, as named in this kitty. */
+function me(st: GroupState): string {
+  return st.myMemberId ? memberName(st, st.myMemberId) : "?";
+}
+
+/** Group news must never break the request that triggered it. */
+async function tell(env: Env, bot: Bot, svc: Service, st: GroupState, make: Parameters<typeof notifyGroup>[4]): Promise<void> {
+  await notifyGroup(env, bot, svc, st, make).catch((e) => console.error("notify", e));
 }

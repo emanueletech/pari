@@ -168,6 +168,19 @@ export const en = {
   allow: "Allow",
   updateTelegram: "Update Telegram to share cards",
   shared: "Shared",
+  groupNews: "Telegram group notifications",
+  groupNewsFoot: "Pari posts every new expense and payment in the group, so nobody has to open the app to find out.",
+  groupNewsLinked: "Linked to {title}",
+  groupNewsLinkedChat: "Linked to the group",
+  groupNewsNotify: "Post every expense",
+  groupNewsAdd: "Add Pari to the group",
+  groupNewsChange: "Change group",
+  groupNewsUnlink: "Unlink",
+  groupNewsUnlinkConfirm: "Stop posting in the group?",
+  alwaysTell: "Always tell",
+  addedTold: "Expense added: the group has been told",
+  act_chat_linked: "{who} linked the Telegram group {title}",
+  act_chat_unlinked: "{who} unlinked the Telegram group",
 };
 
 export type Dict = typeof en;

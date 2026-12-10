@@ -26,6 +26,12 @@ export class HttpError extends Error {
 }
 
 const GROUP_CHATS = new Set(["group", "supergroup"]);
+
+export interface ChatRef {
+  chatId: number;
+  title: string | null;
+  lang: Lang;
+}
 const MAX_TITLE = 80;
 const MAX_NAME = 40;
 const MAX_AMOUNT = 10_000_000_00;
@@ -166,8 +172,12 @@ export class Service {
     }
     if (!openGroup && inGroupChat) {
       const g = await this.db.prepare(`SELECT id FROM groups WHERE chat_instance = ?`).bind(init.chatInstance).first<{ id: string }>();
-      if (g) openGroup = g.id;
-      else chatWithoutGroup = true;
+      if (g) {
+        openGroup = g.id;
+        // Opened from the button the bot posted in this chat: the kitty now posts its news here.
+        const chat = await this.chatFromStart(init);
+        if (chat) await this.linkChat(g.id, init.user.id, chat);
+      } else chatWithoutGroup = true;
     }
     if (openGroup) needsJoin = !(await this.myMemberId(openGroup, init.user.id));
 
@@ -212,7 +222,68 @@ export class Service {
     await this.db.batch(stmts);
     if (init.chatInstance && GROUP_CHATS.has(init.chatType ?? "")) await this.tryBindChat(id, init.chatInstance);
     await this.log(id, init.user.id, "group_created", { name });
+    const chat = await this.chatFromStart(init);
+    if (chat) await this.linkChat(id, init.user.id, chat);
     return id;
+  }
+
+  // ---------- the Telegram group a kitty posts to ----------
+
+  /** Token for the "Apri Pari" button the bot posts in a group chat. */
+  async chatToken(chatId: number, title: string | null, lang: Lang): Promise<string> {
+    const row = await this.db.prepare(`SELECT token FROM chats WHERE chat_id = ?`).bind(chatId).first<{ token: string }>();
+    if (row) {
+      await this.db.prepare(`UPDATE chats SET title = ? WHERE chat_id = ?`).bind(title, chatId).run();
+      return row.token;
+    }
+    const token = randomId(12);
+    await this.db.prepare(`INSERT INTO chats (chat_id, token, title, lang) VALUES (?, ?, ?, ?)`).bind(chatId, token, title, lang).run();
+    return token;
+  }
+
+  /** The chat behind an l_<token> start parameter, only when the app was really opened inside a group. */
+  private async chatFromStart(init: InitData): Promise<ChatRef | null> {
+    if (!init.startParam?.startsWith("l_") || !init.chatInstance || !GROUP_CHATS.has(init.chatType ?? "")) return null;
+    const row = await this.db.prepare(`SELECT chat_id, title, lang FROM chats WHERE token = ?`).bind(init.startParam.slice(2)).first<{ chat_id: number; title: string | null; lang: string }>();
+    return row ? { chatId: row.chat_id, title: row.title, lang: pickLang(row.lang) } : null;
+  }
+
+  private async linkChat(groupId: string, userId: number, chat: ChatRef): Promise<void> {
+    const r = await this.db
+      .prepare(`UPDATE groups SET tg_chat_id = ?, tg_chat_title = ?, tg_lang = ?, notify = 1 WHERE id = ? AND (tg_chat_id IS NULL OR tg_chat_id != ?)`)
+      .bind(chat.chatId, chat.title, chat.lang, groupId, chat.chatId)
+      .run();
+    if (r.meta.changes) await this.log(groupId, userId, "chat_linked", { title: chat.title });
+  }
+
+  /** "/start g_<invite>" sent in a group (the bot was added from the app): links that kitty to the chat. */
+  async linkChatByInvite(invite: string, userId: number, chat: ChatRef): Promise<{ name: string } | null> {
+    const g = await this.db.prepare(`SELECT id, name FROM groups WHERE invite = ?`).bind(invite).first<{ id: string; name: string }>();
+    if (!g || !(await this.myMemberId(g.id, userId))) return null;
+    await this.linkChat(g.id, userId, chat);
+    return { name: g.name };
+  }
+
+  /** The bot left or was removed from a chat. */
+  async forgetChat(chatId: number): Promise<void> {
+    await this.db.batch([
+      this.db.prepare(`UPDATE groups SET tg_chat_id = NULL WHERE tg_chat_id = ?`).bind(chatId),
+      this.db.prepare(`DELETE FROM chats WHERE chat_id = ?`).bind(chatId),
+    ]);
+  }
+
+  /** A group became a supergroup and got a new id. */
+  async migrateChat(from: number, to: number): Promise<void> {
+    await this.db.batch([
+      this.db.prepare(`UPDATE groups SET tg_chat_id = ? WHERE tg_chat_id = ?`).bind(to, from),
+      this.db.prepare(`UPDATE OR IGNORE chats SET chat_id = ? WHERE chat_id = ?`).bind(to, from),
+    ]);
+  }
+
+  /** Where a kitty's news goes, if anywhere. */
+  async chatTarget(groupId: string): Promise<{ chatId: number; lang: Lang } | null> {
+    const g = await this.db.prepare(`SELECT tg_chat_id, tg_lang, notify FROM groups WHERE id = ?`).bind(groupId).first<{ tg_chat_id: number | null; tg_lang: string | null; notify: number }>();
+    return g?.tg_chat_id && g.notify ? { chatId: g.tg_chat_id, lang: pickLang(g.tg_lang ?? undefined) } : null;
   }
 
   async updateGroup(groupId: string, userId: number, body: Record<string, unknown>) {
@@ -221,6 +292,13 @@ export class Service {
       const name = cleanText(body.name, MAX_NAME);
       await this.db.prepare(`UPDATE groups SET name = ? WHERE id = ?`).bind(name, groupId).run();
       await this.log(groupId, userId, "group_renamed", { name });
+    }
+    if (body.notify !== undefined) {
+      await this.db.prepare(`UPDATE groups SET notify = ? WHERE id = ?`).bind(body.notify === true ? 1 : 0, groupId).run();
+    }
+    if (body.unlinkChat === true) {
+      await this.db.prepare(`UPDATE groups SET tg_chat_id = NULL, tg_chat_title = NULL WHERE id = ?`).bind(groupId).run();
+      await this.log(groupId, userId, "chat_unlinked", {});
     }
     if (body.currency !== undefined) {
       const used = await this.db.prepare(`SELECT 1 FROM expenses WHERE group_id = ? LIMIT 1`).bind(groupId).first();
@@ -343,6 +421,7 @@ export class Service {
       ...this.shareStatements(expenseId, input, shares),
     ]);
     await this.log(groupId, userId, "expense_edited", { expense: expenseId, title: input.title, before: old.amount, amount: input.amount });
+    return { title: input.title, before: old.amount, amount: input.amount };
   }
 
   async deleteExpense(groupId: string, userId: number, expenseId: string, restore = false) {
@@ -351,6 +430,7 @@ export class Service {
     if (!e) throw new HttpError(404, "expense");
     await this.db.prepare(`UPDATE expenses SET deleted_at = ${restore ? "NULL" : "datetime('now')"} WHERE id = ?`).bind(expenseId).run();
     await this.log(groupId, userId, restore ? "expense_restored" : "expense_deleted", { expense: expenseId, title: e.title, amount: e.amount });
+    return e;
   }
 
   async stopRecurring(groupId: string, userId: number, recurringId: string) {
@@ -362,7 +442,7 @@ export class Service {
 
   // ---------- payments ----------
 
-  async addPayment(groupId: string, userId: number, body: Record<string, unknown>): Promise<{ id: string; status: "pending" | "confirmed"; notifyUser: number | null }> {
+  async addPayment(groupId: string, userId: number, body: Record<string, unknown>): Promise<{ id: string; status: "pending" | "confirmed"; notifyUser: number | null; from: string; to: string; amount: number }> {
     const mine = await this.requireMember(groupId, userId);
     const from = String(body.from ?? "");
     const to = String(body.to ?? "");
@@ -383,7 +463,7 @@ export class Service {
       .bind(id, groupId, from, to, amount, status, userId)
       .run();
     await this.log(groupId, userId, status === "confirmed" ? "payment_confirmed" : "payment_added", { payment: id, from, to, amount });
-    return { id, status, notifyUser: status === "pending" ? toRow.user_id : null };
+    return { id, status, notifyUser: status === "pending" ? toRow.user_id : null, from, to, amount };
   }
 
   async resolvePayment(groupId: string, userId: number, paymentId: string, accept: boolean) {
@@ -396,6 +476,7 @@ export class Service {
     if (accept) await this.db.prepare(`UPDATE payments SET status = 'confirmed', confirmed_at = datetime('now') WHERE id = ?`).bind(paymentId).run();
     else await this.db.prepare(`DELETE FROM payments WHERE id = ?`).bind(paymentId).run();
     await this.log(groupId, userId, accept ? "payment_confirmed" : "payment_rejected", { payment: paymentId, from: p.from_member, to: p.to_member, amount: p.amount });
+    return { from: p.from_member as string, to: p.to_member as string, amount: p.amount as number };
   }
 
   // ---------- state ----------
@@ -486,6 +567,7 @@ export class Service {
         currency: g.currency as string,
         invite: "",
         boundToChat: !!g.chat_instance,
+        chat: null,
         members,
         myMemberId: null,
         expenses: [],
@@ -524,6 +606,7 @@ export class Service {
       currency: g.currency as string,
       invite: g.invite as string,
       boundToChat: !!g.chat_instance,
+      chat: g.tg_chat_id ? { title: (g.tg_chat_title as string) ?? null, notify: g.notify === 1 } : null,
       members,
       myMemberId,
       expenses: all.filter((e) => !e.deleted || all.indexOf(e) < 500),
@@ -591,7 +674,7 @@ export class Service {
   }
 
   /** Creates the expense for one due recurring item and moves it to next month. */
-  async runRecurring(r: Record<string, unknown>): Promise<{ groupId: string; expenseId: string; shares: Share[] } | null> {
+  async runRecurring(r: Record<string, unknown>): Promise<{ groupId: string; expenseId: string; shares: Share[]; createdBy: number | null } | null> {
     const groupId = r.group_id as string;
     const memberIds = new Set(
       (await this.db.prepare(`SELECT id FROM members WHERE group_id = ?`).bind(groupId).all<{ id: string }>()).results.map((m) => m.id),
@@ -619,6 +702,6 @@ export class Service {
       ),
     ]);
     await this.log(groupId, null, "recurring_run", { expense: id, title: r.title, amount: r.amount });
-    return { groupId, expenseId: id, shares };
+    return { groupId, expenseId: id, shares, createdBy: (r.created_by as number) ?? null };
   }
 }

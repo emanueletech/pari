@@ -4,8 +4,8 @@ import { api } from "../api";
 import { money, monthLabel, shortDate } from "../format";
 import { useI18n } from "../i18n";
 import { shareCard } from "../share";
-import { useStore } from "../store";
-import { confirm, haptic, requestWriteAccess } from "../tg";
+import { addToGroupLink, useStore } from "../store";
+import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
 
 export function Group({ id }: { id: string }) {
@@ -142,21 +142,45 @@ export function Group({ id }: { id: string }) {
               <Icon name="check" />
             </div>
             <div style={{ flex: 1 }}>
-              <b>{t("added")}</b>
-              <div class="btns" style={{ marginTop: "8px" }}>
-                <button
-                  class="btn tint sm"
-                  onClick={async () => {
-                    await shareCard(st, "expense", t, toast, { expense: lastAddedHere.id });
-                    setLastAdded(null);
-                  }}
-                >
-                  <Icon name="share" size={16} /> {t("tellGroup")}
-                </button>
-                <button class="btn soft sm" onClick={() => setLastAdded(null)}>
-                  {t("later")}
-                </button>
-              </div>
+              {st.chat?.notify ? (
+                <>
+                  <b>{t("addedTold")}</b>
+                  <div class="btns" style={{ marginTop: "8px" }}>
+                    <button class="btn soft sm" onClick={() => setLastAdded(null)}>
+                      {t("done")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <b>{t("added")}</b>
+                  <div class="btns" style={{ marginTop: "8px" }}>
+                    <button
+                      class="btn tint sm"
+                      onClick={async () => {
+                        await shareCard(st, "expense", t, toast, { expense: lastAddedHere.id });
+                        setLastAdded(null);
+                      }}
+                    >
+                      <Icon name="share" size={16} /> {t("tellGroup")}
+                    </button>
+                    {!st.chat && (
+                      <button
+                        class="btn soft sm"
+                        onClick={() => {
+                          setLastAdded(null);
+                          openTelegramLink(addToGroupLink(st.invite));
+                        }}
+                      >
+                        <Icon name="bell" size={16} /> {t("alwaysTell")}
+                      </button>
+                    )}
+                    <button class="btn soft sm" onClick={() => setLastAdded(null)}>
+                      {t("later")}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

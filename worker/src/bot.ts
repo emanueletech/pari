@@ -3,9 +3,9 @@ import { formatMoney } from "../../shared/money";
 import { LANGS, pickLang, type GroupState, type Lang } from "../../shared/types";
 import { webhookSecret } from "./auth";
 import type { Env } from "./env";
-import type { Service } from "./service";
-import { Bot, escapeHtml } from "./telegram";
-import { LOCALES, TEXTS } from "./texts";
+import type { ChatRef, Service } from "./service";
+import { Bot, escapeHtml, TelegramError } from "./telegram";
+import { LOCALES, TEXTS, type BotTexts } from "./texts";
 
 export function openLink(env: Env, startParam = "open"): string {
   return `https://t.me/${env.BOT_USERNAME}?startapp=${startParam}`;
@@ -22,7 +22,7 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
   await bot.call("setWebhook", {
     url,
     secret_token: await webhookSecret(env.BOT_TOKEN),
-    allowed_updates: ["message", "inline_query"],
+    allowed_updates: ["message", "inline_query", "my_chat_member"],
     drop_pending_updates: false,
   });
   done.push("webhook");
@@ -53,9 +53,14 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
 
 interface Update {
   message?: {
-    chat: { id: number; type: string };
+    chat: { id: number; type: string; title?: string };
     from?: { id: number; first_name: string; language_code?: string };
     text?: string;
+    migrate_to_chat_id?: number;
+  };
+  my_chat_member?: {
+    chat: { id: number; type: string };
+    new_chat_member: { status: string };
   };
   inline_query?: {
     id: string;
@@ -66,18 +71,38 @@ interface Update {
 }
 
 export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Update): Promise<void> {
+  if (update.my_chat_member) {
+    const st = update.my_chat_member.new_chat_member.status;
+    if (st === "left" || st === "kicked") await svc.forgetChat(update.my_chat_member.chat.id);
+    return;
+  }
+
+  if (update.message?.migrate_to_chat_id) {
+    await svc.migrateChat(update.message.chat.id, update.message.migrate_to_chat_id);
+    return;
+  }
+
   if (update.message?.text) {
     const m = update.message;
     const lang = pickLang(m.from?.language_code);
     const t = TEXTS[lang];
-    const cmd = m.text!.trim().split(/\s+/)[0].toLowerCase().replace(`@${env.BOT_USERNAME.toLowerCase()}`, "");
+    const [first, payload = ""] = m.text!.trim().split(/\s+/);
+    const cmd = first.toLowerCase().replace(`@${env.BOT_USERNAME.toLowerCase()}`, "");
     if (m.chat.type === "private" && cmd === "/start") {
       await bot.tryMessage(m.chat.id, t.welcome(escapeHtml(m.from?.first_name ?? "")), {
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });
+    } else if (m.chat.type !== "private" && cmd === "/start" && payload.startsWith("g_") && m.from) {
+      // The bot was just added from the app ("Avvisi nel gruppo"): link that kitty to this chat.
+      const chat: ChatRef = { chatId: m.chat.id, title: m.chat.title ?? null, lang };
+      const linked = await svc.linkChatByInvite(payload.slice(2), m.from.id, chat);
+      if (linked) await bot.tryMessage(m.chat.id, t.chatLinked(escapeHtml(linked.name)), openKeyboard(env, lang, payload.slice(2)));
+      else await bot.tryMessage(m.chat.id, t.chatLinkFailed);
     } else if (m.chat.type !== "private" && (cmd === "/pari" || cmd === "/start")) {
-      await bot.tryMessage(m.chat.id, t.openInChat, {
-        reply_markup: { inline_keyboard: [[{ text: t.openButton, url: openLink(env) }]] },
+      // The button carries this chat's token: the kitty opened from it will post its news here.
+      const token = await svc.chatToken(m.chat.id, m.chat.title ?? null, lang);
+      await bot.tryMessage(m.chat.id, t.groupOpen, {
+        reply_markup: { inline_keyboard: [[{ text: t.openButton, url: openLink(env, `l_${token}`) }]] },
       });
     }
     return;
@@ -179,4 +204,36 @@ export async function prepareShare(env: Env, bot: Bot, userId: number, lang: Lan
 
 export function openKeyboard(env: Env, lang: Lang, invite: string) {
   return { reply_markup: { inline_keyboard: [[{ text: TEXTS[lang].openButton, url: openLink(env, `g_${invite}`) }]] } };
+}
+
+// ---------- news posted in the kitty's Telegram group ----------
+
+/** Posts a line about the kitty in its linked group chat, if it has one and notifications are on. */
+export async function notifyGroup(env: Env, bot: Bot, svc: Service, st: GroupState, make: (t: BotTexts, fmt: (cents: number) => string) => string): Promise<boolean> {
+  const target = await svc.chatTarget(st.id);
+  if (!target) return false;
+  const t = TEXTS[target.lang];
+  const text = make(t, (c) => money(c, st.currency, target.lang));
+  const send = (chatId: number) =>
+    bot.call("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...openKeyboard(env, target.lang, st.invite) });
+  try {
+    await send(target.chatId);
+    return true;
+  } catch (e) {
+    if (!(e instanceof TelegramError)) throw e;
+    const moved = e.parameters.migrate_to_chat_id;
+    if (moved) {
+      await svc.migrateChat(target.chatId, moved);
+      await send(moved).catch(() => {});
+      return true;
+    }
+    // Removed from the group, or the group is gone: stop trying.
+    if (e.code === 403 || /chat not found|not a member|kicked/i.test(e.description)) await svc.forgetChat(target.chatId);
+    return false;
+  }
+}
+
+/** Member name as the group sees it. */
+export function memberName(st: GroupState, id: string): string {
+  return escapeHtml(st.members.find((m) => m.id === id)?.name ?? "?");
 }
