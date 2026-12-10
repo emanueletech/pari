@@ -390,6 +390,32 @@ describe("group people and payments", () => {
   });
 });
 
+describe("emoji labels", () => {
+  it("stores, validates and announces an expense's label", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const [m, g, l] = st.members.map((x) => x.id);
+    const parts = [m, g, l].map((id) => ({ member: id, value: 1 }));
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -100, type: "supergroup", title: "Casa" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: `/start g_${st.invite}` } });
+
+    expect((await api(marco, "POST", `/groups/${gid}/expenses`, { title: "X", amount: 100, payer: m, mode: "equal", parts, date: today(), category: "pizza" })).status).toBe(400);
+    st = (await api<GroupState>(marco, "POST", `/groups/${gid}/expenses`, { title: "Spesa Conad", amount: 4500, payer: m, mode: "equal", parts, date: today(), category: "grocery" })).data;
+    const e = st.expenses[0];
+    expect(e.category).toBe("grocery");
+    const sent = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!;
+    expect(String(sent.params.text).startsWith("🛒 <b>Marco</b> ha aggiunto")).toBe(true);
+
+    // Editing can change or clear the label.
+    st = (await api<GroupState>(marco, "PUT", `/groups/${gid}/expenses/${e.id}`, { title: "Spesa Conad", amount: 4500, payer: m, mode: "equal", parts, date: today(), category: null })).data;
+    expect(st.expenses[0].category).toBeNull();
+    // Monthly expenses keep their label when they come back.
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Affitto", amount: 90000, payer: m, mode: "equal", parts, date: "2026-01-05", recurring: true, category: "home" });
+    await runDaily(env, svc, bot);
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.expenses.filter((x) => x.title === "Affitto").every((x) => x.category === "home")).toBe(true);
+  });
+});
+
 describe("delete and leave", () => {
   it("lets the creator delete the kitty and others leave it", async () => {
     const gid = await setupGroup();

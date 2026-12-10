@@ -14,6 +14,7 @@ import type {
   Recurring,
 } from "../../shared/types";
 import { pickLang } from "../../shared/types";
+import { isCategory } from "../../shared/categories";
 import { randomId, type InitData, type TgUser } from "./auth";
 
 export class HttpError extends Error {
@@ -435,7 +436,9 @@ export class Service {
     } catch (e) {
       throw new HttpError(400, `split_${(e as Error).message}`);
     }
-    return { input: { title, amount, payer, mode, parts, date, recurring: body.recurring === true }, shares };
+    const category = body.category == null || body.category === "" ? null : body.category;
+    if (category !== null && !isCategory(category)) throw new HttpError(400, "category");
+    return { input: { title, amount, payer, mode, parts, date, recurring: body.recurring === true, category }, shares };
   }
 
   private shareStatements(expenseId: string, input: ExpenseInput, shares: Share[]) {
@@ -456,14 +459,14 @@ export class Service {
       const day = Number(input.date.slice(8, 10));
       stmts.push(
         this.db
-          .prepare(`INSERT INTO recurring (id, group_id, title, amount, payer, mode, parts, day, next_date, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .bind(recurringId, groupId, input.title, input.amount, input.payer, input.mode, JSON.stringify(input.parts), day, nextMonthDate(input.date, day), userId),
+          .prepare(`INSERT INTO recurring (id, group_id, title, amount, payer, mode, parts, day, next_date, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .bind(recurringId, groupId, input.title, input.amount, input.payer, input.mode, JSON.stringify(input.parts), day, nextMonthDate(input.date, day), userId, input.category ?? null),
       );
     }
     stmts.push(
       this.db
-        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(id, groupId, input.title, input.amount, input.payer, input.mode, input.date, recurringId, userId),
+        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, groupId, input.title, input.amount, input.payer, input.mode, input.date, recurringId, userId, input.category ?? null),
       ...this.shareStatements(id, input, shares),
     );
     await this.db.batch(stmts);
@@ -477,7 +480,7 @@ export class Service {
     if (!old) throw new HttpError(404, "expense");
     const { input, shares } = await this.validateExpense(groupId, body);
     await this.db.batch([
-      this.db.prepare(`UPDATE expenses SET title = ?, amount = ?, payer = ?, mode = ?, date = ? WHERE id = ?`).bind(input.title, input.amount, input.payer, input.mode, input.date, expenseId),
+      this.db.prepare(`UPDATE expenses SET title = ?, amount = ?, payer = ?, mode = ?, date = ?, category = ? WHERE id = ?`).bind(input.title, input.amount, input.payer, input.mode, input.date, input.category ?? null, expenseId),
       this.db.prepare(`DELETE FROM shares WHERE expense_id = ?`).bind(expenseId),
       ...this.shareStatements(expenseId, input, shares),
     ]);
@@ -572,6 +575,7 @@ export class Service {
       recurringId: (r.recurring_id as string) ?? null,
       createdBy: (r.created_by as number) ?? null,
       deleted: !!r.deleted_at,
+      category: (r.category as string) ?? null,
     }));
   }
 
@@ -671,6 +675,7 @@ export class Service {
       mode: r.mode as SplitMode,
       day: r.day as number,
       nextDate: r.next_date as string,
+      category: (r.category as string) ?? null,
     }));
     const month = today().slice(0, 7);
     const monthExpenses = live.filter((e) => e.date.startsWith(month));
@@ -770,8 +775,8 @@ export class Service {
     await this.db.batch([
       this.db.prepare(`UPDATE recurring SET next_date = ? WHERE id = ? AND next_date = ?`).bind(next, r.id, date),
       this.db
-        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`)
-        .bind(id, groupId, r.title, r.amount, r.payer, r.mode, date, r.id),
+        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`)
+        .bind(id, groupId, r.title, r.amount, r.payer, r.mode, date, r.id, (r.category as string) ?? null),
       ...shares.map((s) =>
         this.db.prepare(`INSERT INTO shares (expense_id, member_id, amount, value) VALUES (?, ?, ?, ?)`).bind(id, s.member, s.amount, valueOf.get(s.member) ?? 1),
       ),

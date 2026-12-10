@@ -1,8 +1,9 @@
 import { useMemo, useState } from "preact/hooks";
+import { CATEGORIES, guessCategory } from "../../../shared/categories";
 import { parseAmount, splitAmount, type SplitMode } from "../../../shared/money";
 import { api } from "../api";
 import { inputAmount, money, todayIso } from "../format";
-import { useI18n } from "../i18n";
+import { useI18n, type Key } from "../i18n";
 import { useStore } from "../store";
 import { confirm, haptic } from "../tg";
 import { Avatar, MainAction, Section, Switch, useToast } from "../ui";
@@ -21,6 +22,19 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
   const [mode, setMode] = useState<SplitMode>(editing?.mode ?? "equal");
   const [date, setDate] = useState(editing?.date ?? todayIso());
   const [recurring, setRecurring] = useState(false);
+  // The label follows the title until the user picks one by hand.
+  const [category, setCategory] = useState<string | null>(editing?.category ?? null);
+  const [categoryPicked, setCategoryPicked] = useState(!!editing);
+  const onTitle = (v: string) => {
+    setTitle(v);
+    setErr(null);
+    if (!categoryPicked) setCategory(guessCategory(v));
+  };
+  const pickCategory = (c: string) => {
+    haptic.select();
+    setCategoryPicked(true);
+    setCategory((cur) => (cur === c ? null : c));
+  };
   // Per-member inclusion and values (shares weight or exact text)
   const [included, setIncluded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(st.members.map((m) => [m.id, editing ? editing.shares.some((s) => s.member === m.id) : true])),
@@ -66,7 +80,7 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
     if (parts.length === 0) return (setErr(t("errParts")), haptic.error());
     if (mode === "exact" && exactDiff !== 0) return (setErr(t("errExact")), haptic.error());
     setBusy(true);
-    const body = { title: title.trim(), amount, payer, mode, parts, date, recurring: !editing && recurring };
+    const body = { title: title.trim(), amount, payer, mode, parts, date, recurring: !editing && recurring, category };
     try {
       if (editing) putGroup(await api.updateExpense(id, editing.id, body));
       else {
@@ -113,8 +127,24 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
           <div class="cur">{st.currency}</div>
         </div>
         <div class="title-input">
-          <input value={title} maxLength={80} placeholder={t("whatForPh")} aria-label={t("whatFor")} onInput={(e) => (setTitle(e.currentTarget.value), setErr(null))} />
+          <input value={title} maxLength={80} placeholder={t("whatForPh")} aria-label={t("whatFor")} onInput={(e) => onTitle(e.currentTarget.value)} />
         </div>
+      <div class="cat-row" role="radiogroup" aria-label={t("categoryLabel")}>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            class={`cat ${category === c.id ? "on" : ""}`}
+            role="radio"
+            aria-checked={category === c.id}
+            aria-label={t(`cat_${c.id}` as Key)}
+            title={t(`cat_${c.id}` as Key)}
+            onClick={() => pickCategory(c.id)}
+          >
+            {c.emoji}
+          </button>
+        ))}
+      </div>
+      {category && <div class="cat-name">{t(`cat_${category}` as Key)}</div>}
       </div>
       {err && <div class="err">{err}</div>}
 

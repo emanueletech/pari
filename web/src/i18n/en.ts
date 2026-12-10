@@ -198,6 +198,23 @@ export const en = {
   cancelPayment: "Cancel the {amount} payment from {from} to {to}?",
   paymentCancelled: "Payment cancelled",
   act_payment_cancelled: "{who} cancelled a payment of {amount}",
+  cat_grocery: "Groceries",
+  cat_food: "Restaurants & bars",
+  cat_home: "Home & rent",
+  cat_bills: "Bills",
+  cat_car: "Car & fuel",
+  cat_transport: "Transport & travel",
+  cat_lodging: "Lodging",
+  cat_fun: "Fun",
+  cat_gifts: "Gifts",
+  cat_health: "Health",
+  cat_kids: "Kids",
+  cat_pets: "Pets",
+  cat_other: "Other",
+  categoryLabel: "Label",
+  thisMonthBy: "This month",
+  showAll: "All",
+  noneInCategory: "No expenses with this label",
 };
 
 export type Dict = typeof en;

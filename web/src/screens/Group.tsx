@@ -1,12 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
+import { categoryEmoji } from "../../../shared/categories";
 import type { Expense, GroupState, Payment } from "../../../shared/types";
 import { api } from "../api";
 import { money, monthLabel, shortDate } from "../format";
-import { useI18n } from "../i18n";
+import { useI18n, type Key } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
 import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
+
+const todayMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
 
 export function Group({ id }: { id: string }) {
   const { t, locale } = useI18n();
@@ -14,6 +20,7 @@ export function Group({ id }: { id: string }) {
   const { groups, loadGroup, putGroup, push, replace, me, setMe, lastAdded, setLastAdded } = useStore();
   const st = groups[id];
   const [dmDismissed, setDmDismissed] = useState(false);
+  const [filter, setFilter] = useState<string | null>(null);
 
   useEffect(() => {
     loadGroup(id).catch(() => toast(t("error")));
@@ -37,9 +44,16 @@ export function Group({ id }: { id: string }) {
 
   // Expenses and confirmed payments in one timeline, newest first, so a balance never comes from nowhere.
   type Item = { kind: "expense"; date: string; e: Expense } | { kind: "payment"; date: string; p: Payment };
+  // This month's spending by emoji label, biggest first.
+  const thisMonth = todayMonth();
+  const byCategory = new Map<string, number>();
+  for (const e of live) if (e.category && e.date.startsWith(thisMonth)) byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount);
+  const catTotals = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
+  const activeFilter = filter && live.some((e) => e.category === filter) ? filter : null;
+
   const items: Item[] = [
-    ...live.map((e) => ({ kind: "expense" as const, date: e.date, e })),
-    ...st.payments.filter((p) => p.status === "confirmed").map((p) => ({ kind: "payment" as const, date: p.createdAt.slice(0, 10), p })),
+    ...live.filter((e) => !activeFilter || e.category === activeFilter).map((e) => ({ kind: "expense" as const, date: e.date, e })),
+    ...(activeFilter ? [] : st.payments.filter((p) => p.status === "confirmed").map((p) => ({ kind: "payment" as const, date: p.createdAt.slice(0, 10), p }))),
   ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const byMonth = new Map<string, Item[]>();
   for (const it of items) {
@@ -250,9 +264,15 @@ export function Group({ id }: { id: string }) {
         <Section head={t("monthly")}>
           {st.recurring.map((r) => (
             <div class="row" key={r.id}>
-              <div class="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
-                <Icon name="repeat" size={15} />
-              </div>
+              {r.category ? (
+                <div class="avatar sm emoji" style={{ fontSize: "17px" }}>
+                  {categoryEmoji(r.category)}
+                </div>
+              ) : (
+                <div class="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
+                  <Icon name="repeat" size={15} />
+                </div>
+              )}
               <div class="grow">
                 <div class="title">{r.title}</div>
                 <div class="sub">
@@ -267,7 +287,36 @@ export function Group({ id }: { id: string }) {
         </Section>
       )}
 
-      {items.length === 0 ? (
+      {catTotals.length > 0 && (
+        <>
+          <div class="month">{t("thisMonthBy")}</div>
+          <div class="cat-sum" style={{ padding: "0 16px 4px" }}>
+            {activeFilter && (
+              <button class="cat-chip" onClick={() => (haptic.select(), setFilter(null))}>
+                {t("showAll")}
+              </button>
+            )}
+            {catTotals.map(([c, total]) => (
+              <button
+                key={c}
+                class={`cat-chip ${activeFilter === c ? "on" : ""}`}
+                aria-pressed={activeFilter === c}
+                aria-label={`${t(`cat_${c}` as Key)}: ${fmt(total)}`}
+                onClick={() => (haptic.select(), setFilter(activeFilter === c ? null : c))}
+              >
+                <span>{categoryEmoji(c)}</span>
+                <b>{fmt(total)}</b>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {items.length === 0 && activeFilter ? (
+        <div class="section empty">
+          <p>{t("noneInCategory")}</p>
+        </div>
+      ) : items.length === 0 ? (
         <div class="section empty">
           <Mascot />
           <b>{t("noExpenses")}</b>
@@ -310,7 +359,15 @@ function ExpenseRow({ e, st, onOpen }: { e: Expense; st: GroupState; onOpen: () 
   else side = <div class="sub">{t("notInvolved")}</div>;
   return (
     <button class="row" onClick={() => (haptic.tap(), onOpen())}>
-      {payer ? <Avatar member={payer} /> : <div class="avatar" />}
+      {e.category ? (
+        <div class="avatar emoji" role="img" aria-label={t(`cat_${e.category}` as Key)}>
+          {categoryEmoji(e.category)}
+        </div>
+      ) : payer ? (
+        <Avatar member={payer} />
+      ) : (
+        <div class="avatar" />
+      )}
       <div class="grow">
         <div class="title">
           {e.recurringId && <Icon name="repeat" size={14} />} {e.title}

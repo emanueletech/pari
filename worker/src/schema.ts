@@ -122,6 +122,11 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (chat_id, user_id)
     )`,
   ],
+  [
+    // Emoji label of an expense (see shared/categories.ts); null when none was picked.
+    `ALTER TABLE expenses ADD COLUMN category TEXT`,
+    `ALTER TABLE recurring ADD COLUMN category TEXT`,
+  ],
 ];
 
 let migrated = false;

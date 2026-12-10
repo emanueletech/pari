@@ -1,5 +1,6 @@
 // HTTP API for the Mini App. Every request carries Telegram initData in the Authorization header.
 import { pickLang, type GroupState } from "../../shared/types";
+import { categoryEmoji } from "../../shared/categories";
 import { validateInitData, type InitData } from "./auth";
 import { buildCard, memberName, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
@@ -97,7 +98,7 @@ async function route(method: string, path: string, init: InitData, body: Record<
     const r = await svc.addExpense(gid, uid, body);
     const st = await svc.groupState(gid, uid);
     const e = st.expenses.find((x) => x.id === r.id);
-    if (e) await tell(env, bot, svc, st, (t, fmt) => t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length));
+    if (e) await tell(env, bot, svc, st, (t, fmt) => withEmoji(t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length), e.category));
     return json({ ...st, createdExpense: r.id });
   }
   if (seg[2] === "expenses" && seg[3]) {
@@ -210,4 +211,10 @@ function me(st: GroupState): string {
 /** Group news must never break the request that triggered it. */
 async function tell(env: Env, bot: Bot, svc: Service, st: GroupState, make: Parameters<typeof notifyGroup>[4]): Promise<void> {
   await notifyGroup(env, bot, svc, st, make).catch((e) => console.error("notify", e));
+}
+
+/** Group news lead with the expense's emoji label instead of the generic one. */
+export function withEmoji(text: string, category: string | null): string {
+  const emoji = categoryEmoji(category);
+  return emoji ? text.replace(/^\p{Extended_Pictographic}\uFE0F?/u, emoji) : text;
 }

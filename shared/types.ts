@@ -56,6 +56,8 @@ export interface Expense {
   recurringId: string | null;
   createdBy: number | null;
   deleted: boolean;
+  /** Emoji label id (shared/categories.ts), or null */
+  category: string | null;
 }
 
 export interface Payment {
@@ -75,6 +77,7 @@ export interface Recurring {
   mode: SplitMode;
   day: number;
   nextDate: string;
+  category: string | null;
 }
 
 export interface Activity {
@@ -130,4 +133,5 @@ export interface ExpenseInput {
   parts: { member: string; value: number }[];
   date: string;
   recurring?: boolean;
+  category?: string | null;
 }
