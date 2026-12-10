@@ -29,6 +29,14 @@ export class Bot {
     return body.result as T;
   }
 
+  /** Multipart call, for methods that upload files. */
+  async upload<T = unknown>(method: string, form: FormData): Promise<T> {
+    const res = await this.fetcher(`https://api.telegram.org/bot${this.token}/${method}`, { method: "POST", body: form });
+    const body = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: T; error_code?: number; description?: string };
+    if (!body.ok) throw new TelegramError(method, body.error_code ?? res.status, body.description ?? "unknown");
+    return body.result as T;
+  }
+
   /** Sends a message; returns false instead of throwing when the user can't be reached. */
   async tryMessage(chatId: number, text: string, extra: Record<string, unknown> = {}): Promise<boolean> {
     try {

@@ -83,7 +83,7 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`.
 2. `npm run deploy`: Wrangler creates the `pari` D1 database on the first deploy. With Cloudflare Workers Builds, use `npx wrangler deploy --x-provision` as the deploy command.
 3. Set the bot token as a secret: `npx wrangler secret put BOT_TOKEN` (or in the dashboard, Settings → Variables and Secrets).
-4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button. The Worker uses the URL it is reached at; set `APP_URL` only to force another one.
+4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button (`/setup?photo` also sets the mascot as the bot's profile photo). The Worker uses the URL it is reached at; set `APP_URL` only to force another one.
 5. In @BotFather enable inline mode (`/setinline`) and set the same URL as the bot's main Mini App.
 
 ## Licenza / License

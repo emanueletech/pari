@@ -41,7 +41,12 @@ export default {
       if (path === "/setup") {
         // Idempotent: anyone calling it just re-applies the same configuration.
         try {
-          const done = await configureBot(env, bot);
+          let avatar: Blob | undefined;
+          if (url.searchParams.has("photo")) {
+            const r = await env.ASSETS.fetch(new Request(new URL("/brand/mascot.jpg", url.origin)));
+            if (r.ok) avatar = await r.blob();
+          }
+          const done = await configureBot(env, bot, avatar);
           return new Response(`Pari configured: ${done.join(", ")}`);
         } catch (e) {
           return new Response(`Setup failed: ${(e as Error).message}`, { status: 500 });

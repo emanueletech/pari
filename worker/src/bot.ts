@@ -16,7 +16,7 @@ export function money(cents: number, currency: string, lang: Lang): string {
 }
 
 /** Idempotent: webhook, commands, descriptions and menu button for every language. */
-export async function configureBot(env: Env, bot: Bot): Promise<string[]> {
+export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<string[]> {
   const done: string[] = [];
   const url = `${env.APP_URL}/tg/webhook`;
   await bot.call("setWebhook", {
@@ -37,6 +37,14 @@ export async function configureBot(env: Env, bot: Bot): Promise<string[]> {
   done.push("texts");
   await bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Pari", web_app: { url: env.APP_URL } } });
   done.push("menu");
+  if (avatar) {
+    // The mascot, served by this Worker, becomes the bot's profile photo.
+    const form = new FormData();
+    form.append("photo", JSON.stringify({ type: "static", photo: "attach://mascot" }));
+    form.append("mascot", new Blob([await avatar.arrayBuffer()], { type: "image/jpeg" }), "mascot.jpg");
+    await bot.upload("setMyProfilePhoto", form);
+    done.push("photo");
+  }
   return done;
 }
 
