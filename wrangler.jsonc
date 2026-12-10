@@ -3,6 +3,9 @@
   "name": "pari",
   "main": "worker/src/index.ts",
   "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "pari.printzone3d.com", "custom_domain": true }],
   "observability": { "enabled": true },
   "assets": {
     "directory": "./dist",
@@ -18,6 +21,7 @@
   ],
   "triggers": { "crons": ["15 6 * * *"] },
   "vars": {
-    "BOT_USERNAME": "PariCassaBot"
+    "BOT_USERNAME": "PariCassaBot",
+    "APP_URL": "https://pari.printzone3d.com"
   }
 }
