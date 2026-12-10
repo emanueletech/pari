@@ -16,6 +16,11 @@ const SECURITY_HEADERS: Record<string, string> = {
 export default {
   async fetch(req: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    // Old links and clients that cached the workers.dev address land on the real domain.
+    // Browsers keep the #fragment across redirects, so Telegram's launch data survives.
+    if (rawEnv.APP_URL && url.hostname.endsWith(".workers.dev")) {
+      return Response.redirect(rawEnv.APP_URL + url.pathname + url.search, 308);
+    }
     // The Mini App lives wherever this Worker is served (workers.dev or a custom domain).
     const env: Env = { ...rawEnv, APP_URL: rawEnv.APP_URL || url.origin };
     const path = url.pathname;

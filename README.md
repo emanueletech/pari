@@ -80,7 +80,7 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Pubblicazione / Deploy
 
-1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`. The config serves the official instance at `pari.printzone3d.com`: for your own copy, put your domain in `routes` and `APP_URL`, or remove both and set `workers_dev` to `true` to use your workers.dev address.
+1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`. The config serves the official instance at `pari.printzone3d.com`: for your own copy, put your domain in `routes` and `APP_URL`, or remove both to use your workers.dev address (with `APP_URL` set, workers.dev redirects to it).
 2. `npm run deploy`: Wrangler creates the `pari` D1 database on the first deploy. With Cloudflare Workers Builds, use `npx wrangler deploy --x-provision` as the deploy command.
 3. Set the bot token as a secret: `npx wrangler secret put BOT_TOKEN` (or in the dashboard, Settings → Variables and Secrets).
 4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button (`/setup?photo` also sets the mascot as the bot's profile photo). The daily job uses `APP_URL` for its links.
