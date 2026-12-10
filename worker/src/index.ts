@@ -54,8 +54,6 @@ export default {
     const res = await env.ASSETS.fetch(req);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    // Brand images can be embedded anywhere (bot avatar, press kit, README).
-    if (path.startsWith("/brand/")) out.headers.set("access-control-allow-origin", "*");
     return out;
   },
 
