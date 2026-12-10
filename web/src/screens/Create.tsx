@@ -13,6 +13,17 @@ export function Create() {
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("EUR");
   const [people, setPeople] = useState<string[]>([]);
+  const fromChat = boot.chatPeople ?? [];
+  const [picked, setPicked] = useState<Set<number>>(() => new Set(fromChat.map((p) => p.userId)));
+  const togglePick = (uid: number) => {
+    haptic.select();
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(uid)) n.delete(uid);
+      else n.add(uid);
+      return n;
+    });
+  };
   const [draft, setDraft] = useState("");
   const [paypal, setPaypal] = useState(me.paypal ?? "");
   const [iban, setIban] = useState(me.iban ?? "");
@@ -45,7 +56,7 @@ export function Create() {
           return;
         }
       }
-      const { id } = await api.createGroup({ name: name.trim(), currency, members: pending });
+      const { id } = await api.createGroup({ name: name.trim(), currency, members: pending, people: [...picked] });
       const st = await api.group(id);
       putGroup(st);
       haptic.success();
@@ -80,6 +91,24 @@ export function Create() {
         </div>
       </Section>
       {err && <div class="err">{err}</div>}
+
+      {boot.chatPeople && (
+        <Section head={boot.chatTitle ? t("fromGroup", { title: boot.chatTitle }) : t("fromThisGroup")}>
+          {fromChat.length > 0 && (
+            <div class="chips">
+              {fromChat.map((p) => (
+                <button key={p.userId} class={`chip pick ${picked.has(p.userId) ? "on" : ""}`} aria-pressed={picked.has(p.userId)} onClick={() => togglePick(p.userId)}>
+                  {picked.has(p.userId) ? "✓ " : ""}
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <div class="chips-note">
+            {boot.chatSize ? t("groupKnown", { size: boot.chatSize, known: fromChat.length + 1 }) : t("groupKnownNoSize")}
+          </div>
+        </Section>
+      )}
 
       <Section head={t("whoIsIn")} foot={t("whoIsInHint")}>
         <div class="chips">

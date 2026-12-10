@@ -54,12 +54,13 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
 interface Update {
   message?: {
     chat: { id: number; type: string; title?: string };
-    from?: { id: number; first_name: string; language_code?: string };
+    from?: { id: number; first_name: string; language_code?: string; is_bot?: boolean };
     text?: string;
     migrate_to_chat_id?: number;
   };
   my_chat_member?: {
     chat: { id: number; type: string };
+    from?: { id: number; first_name: string; is_bot?: boolean };
     new_chat_member: { status: string };
   };
   inline_query?: {
@@ -72,8 +73,10 @@ interface Update {
 
 export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Update): Promise<void> {
   if (update.my_chat_member) {
-    const st = update.my_chat_member.new_chat_member.status;
-    if (st === "left" || st === "kicked") await svc.forgetChat(update.my_chat_member.chat.id);
+    const u = update.my_chat_member;
+    const st = u.new_chat_member.status;
+    if (st === "left" || st === "kicked") await svc.forgetChat(u.chat.id);
+    else if (u.from && !u.from.is_bot && u.chat.type !== "private") await svc.rememberChatUser(u.chat.id, u.from.id, u.from.first_name);
     return;
   }
 
@@ -84,6 +87,7 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
 
   if (update.message?.text) {
     const m = update.message;
+    if (m.chat.type !== "private" && m.from && !m.from.is_bot) await svc.rememberChatUser(m.chat.id, m.from.id, m.from.first_name);
     const lang = pickLang(m.from?.language_code);
     const t = TEXTS[lang];
     const [first, payload = ""] = m.text!.trim().split(/\s+/);

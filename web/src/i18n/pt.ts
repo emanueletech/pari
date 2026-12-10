@@ -191,4 +191,13 @@ export const pt: Dict = {
   kittyDeleted: "Vaquinha excluída",
   kittyLeft: "Você saiu da vaquinha",
   act_member_left: "{name} saiu da vaquinha",
+  fromGroup: "Do grupo {title}",
+  fromThisGroup: "Deste grupo",
+  groupKnown: "O grupo tem {size} pessoas: conheço {known}. Adicione os outros pelo nome aqui embaixo.",
+  groupKnownNoSize: "Toque para tirar alguém. Adicione os outros pelo nome aqui embaixo.",
+  paymentRow: "{from} → {to}",
+  paymentSub: "Pagamento · {date}",
+  cancelPayment: "Cancelar o pagamento de {amount} de {from} para {to}?",
+  paymentCancelled: "Pagamento cancelado",
+  act_payment_cancelled: "{who} cancelou um pagamento de {amount}",
 };

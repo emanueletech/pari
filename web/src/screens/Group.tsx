@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Expense, GroupState } from "../../../shared/types";
+import type { Expense, GroupState, Payment } from "../../../shared/types";
 import { api } from "../api";
 import { money, monthLabel, shortDate } from "../format";
 import { useI18n } from "../i18n";
@@ -35,11 +35,30 @@ export function Group({ id }: { id: string }) {
   const joinedCount = st.members.filter((m) => m.userId).length;
   const lastAddedHere = lastAdded?.group === id ? live.find((e) => e.id === lastAdded.expense) : undefined;
 
-  const byMonth = new Map<string, Expense[]>();
-  for (const e of live) {
-    const k = e.date.slice(0, 7);
-    byMonth.set(k, [...(byMonth.get(k) ?? []), e]);
+  // Expenses and confirmed payments in one timeline, newest first, so a balance never comes from nowhere.
+  type Item = { kind: "expense"; date: string; e: Expense } | { kind: "payment"; date: string; p: Payment };
+  const items: Item[] = [
+    ...live.map((e) => ({ kind: "expense" as const, date: e.date, e })),
+    ...st.payments.filter((p) => p.status === "confirmed").map((p) => ({ kind: "payment" as const, date: p.createdAt.slice(0, 10), p })),
+  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const byMonth = new Map<string, Item[]>();
+  for (const it of items) {
+    const k = it.date.slice(0, 7);
+    byMonth.set(k, [...(byMonth.get(k) ?? []), it]);
   }
+
+  const cancelPayment = async (p: Payment) => {
+    const q = t("cancelPayment", { amount: fmt(p.amount), from: nameOf(p.from), to: nameOf(p.to) });
+    if (!(await confirm(q))) return;
+    try {
+      putGroup(await api.cancelPayment(id, p.id));
+      haptic.success();
+      toast(t("paymentCancelled"));
+    } catch {
+      haptic.error();
+      toast(t("error"));
+    }
+  };
 
   const resolve = async (pid: string, accept: boolean) => {
     haptic.tap();
@@ -248,7 +267,7 @@ export function Group({ id }: { id: string }) {
         </Section>
       )}
 
-      {live.length === 0 ? (
+      {items.length === 0 ? (
         <div class="section empty">
           <Mascot />
           <b>{t("noExpenses")}</b>
@@ -259,9 +278,13 @@ export function Group({ id }: { id: string }) {
           <div key={month}>
             <div class="month">{monthLabel(month, locale)}</div>
             <div class="section">
-              {list.map((e) => (
-                <ExpenseRow key={e.id} e={e} st={st} onOpen={() => push({ name: "expense", id, expenseId: e.id })} />
-              ))}
+              {list.map((it) =>
+                it.kind === "expense" ? (
+                  <ExpenseRow key={it.e.id} e={it.e} st={st} onOpen={() => push({ name: "expense", id, expenseId: it.e.id })} />
+                ) : (
+                  <PaymentRow key={it.p.id} p={it.p} st={st} onOpen={() => cancelPayment(it.p)} />
+                ),
+              )}
             </div>
           </div>
         ))
@@ -301,5 +324,33 @@ function ExpenseRow({ e, st, onOpen }: { e: Expense; st: GroupState; onOpen: () 
         {side}
       </div>
     </button>
+  );
+}
+
+function PaymentRow({ p, st, onOpen }: { p: Payment; st: GroupState; onOpen: () => void }) {
+  const { t, locale } = useI18n();
+  const name = (mid: string) => st.members.find((m) => m.id === mid)?.name ?? "?";
+  const mine = st.myMemberId;
+  const canCancel = st.isOwner || p.from === mine || p.to === mine;
+  const inner = (
+    <>
+      <div class="avatar">
+        <Icon name="wallet" size={18} />
+      </div>
+      <div class="grow">
+        <div class="title">{t("paymentRow", { from: name(p.from), to: name(p.to) })}</div>
+        <div class="sub">{t("paymentSub", { date: shortDate(p.createdAt.slice(0, 10), locale) })}</div>
+      </div>
+      <div class="end">
+        <div class="amount">{money(p.amount, st.currency, locale)}</div>
+      </div>
+    </>
+  );
+  return canCancel ? (
+    <button class="row pay" onClick={() => (haptic.tap(), onOpen())}>
+      {inner}
+    </button>
+  ) : (
+    <div class="row pay">{inner}</div>
   );
 }

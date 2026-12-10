@@ -189,6 +189,15 @@ export const en = {
   kittyDeleted: "Kitty deleted",
   kittyLeft: "You left the kitty",
   act_member_left: "{name} left the kitty",
+  fromGroup: "From the group {title}",
+  fromThisGroup: "From this group",
+  groupKnown: "The group has {size} people: I know {known}. Add the others by name below.",
+  groupKnownNoSize: "Tap to remove someone. Add the others by name below.",
+  paymentRow: "{from} → {to}",
+  paymentSub: "Payment · {date}",
+  cancelPayment: "Cancel the {amount} payment from {from} to {to}?",
+  paymentCancelled: "Payment cancelled",
+  act_payment_cancelled: "{who} cancelled a payment of {amount}",
 };
 
 export type Dict = typeof en;

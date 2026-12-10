@@ -180,6 +180,8 @@ export class Service {
       } else chatWithoutGroup = true;
     }
     if (openGroup) needsJoin = !(await this.myMemberId(openGroup, init.user.id));
+    const startChat = await this.chatFromStart(init);
+    if (startChat) await this.rememberChatUser(startChat.chatId, init.user.id, init.user.first_name);
 
     return { me, groups: await this.myGroups(init.user.id), openGroup, chatWithoutGroup, needsJoin };
   }
@@ -223,8 +225,41 @@ export class Service {
     if (init.chatInstance && GROUP_CHATS.has(init.chatType ?? "")) await this.tryBindChat(id, init.chatInstance);
     await this.log(id, init.user.id, "group_created", { name });
     const chat = await this.chatFromStart(init);
-    if (chat) await this.linkChat(id, init.user.id, chat);
+    if (chat) {
+      await this.linkChat(id, init.user.id, chat);
+      // People picked from the group join already tied to their Telegram account.
+      const wanted = new Set(Array.isArray(body.people) ? body.people.filter((x): x is number => typeof x === "number") : []);
+      const known = (await this.chatPeople(chat.chatId)).filter((p) => wanted.has(p.userId) && p.userId !== init.user.id).slice(0, 30);
+      if (known.length) {
+        await this.db.batch(
+          known.flatMap((p) => [
+            this.db.prepare(`INSERT OR IGNORE INTO users (id, first_name) VALUES (?, ?)`).bind(p.userId, p.name),
+            this.db.prepare(`INSERT OR IGNORE INTO members (id, group_id, user_id, name) VALUES (?, ?, ?, ?)`).bind(randomId(), id, p.userId, p.name),
+          ]),
+        );
+      }
+    }
     return id;
+  }
+
+  async rememberChatUser(chatId: number, userId: number, firstName: string): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO chat_users (chat_id, user_id, first_name) VALUES (?, ?, ?)
+         ON CONFLICT(chat_id, user_id) DO UPDATE SET first_name = excluded.first_name, seen_at = datetime('now')`,
+      )
+      .bind(chatId, userId, firstName.slice(0, MAX_NAME) || "?")
+      .run();
+  }
+
+  async chatPeople(chatId: number): Promise<{ userId: number; name: string }[]> {
+    const rows = await this.db.prepare(`SELECT user_id, first_name FROM chat_users WHERE chat_id = ? ORDER BY seen_at DESC LIMIT 50`).bind(chatId).all<{ user_id: number; first_name: string }>();
+    return rows.results.map((r) => ({ userId: r.user_id, name: r.first_name }));
+  }
+
+  /** The group chat this launch came from (via the bot's button), if any. */
+  startChat(init: InitData): Promise<ChatRef | null> {
+    return this.chatFromStart(init);
   }
 
   // ---------- the Telegram group a kitty posts to ----------
@@ -557,6 +592,18 @@ export class Service {
     const expenses = await this.loadExpenses(groupId, false);
     const payments = (await this.loadPayments(groupId)).filter((p) => p.status === "confirmed");
     return computeBalances(members, expenses, payments);
+  }
+
+  /** Undo a confirmed payment: allowed to the two people involved and to the kitty's creator. */
+  async cancelPayment(groupId: string, userId: number, paymentId: string) {
+    const mine = await this.requireMember(groupId, userId);
+    const g = await this.groupRow(groupId);
+    const p = await this.db.prepare(`SELECT * FROM payments WHERE id = ? AND group_id = ? AND status = 'confirmed'`).bind(paymentId, groupId).first<Record<string, unknown>>();
+    if (!p) throw new HttpError(404, "payment");
+    if (p.from_member !== mine && p.to_member !== mine && g.created_by !== userId) throw new HttpError(403, "not_party");
+    await this.db.prepare(`DELETE FROM payments WHERE id = ?`).bind(paymentId).run();
+    await this.log(groupId, userId, "payment_cancelled", { payment: paymentId, from: p.from_member, to: p.to_member, amount: p.amount });
+    return { from: p.from_member as string, to: p.to_member as string, amount: p.amount as number };
   }
 
   async groupState(groupId: string, userId: number): Promise<GroupState> {

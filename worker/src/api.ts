@@ -38,7 +38,20 @@ async function route(method: string, path: string, init: InitData, body: Record<
   const uid = init.user.id;
   const seg = path.split("/").filter(Boolean);
 
-  if (method === "GET" && path === "/bootstrap") return json(await svc.bootstrap(init));
+  if (method === "GET" && path === "/bootstrap") {
+    const b = await svc.bootstrap(init);
+    const chat = b.chatWithoutGroup ? await svc.startChat(init) : null;
+    if (chat) {
+      // Telegram gives bots no member list: offer the admins and whoever used Pari in this chat.
+      const admins = await bot.call<{ user: { id: number; first_name: string; is_bot: boolean } }[]>("getChatAdministrators", { chat_id: chat.chatId }).catch(() => []);
+      for (const a of Array.isArray(admins) ? admins : []) if (a.user && !a.user.is_bot) await svc.rememberChatUser(chat.chatId, a.user.id, a.user.first_name);
+      b.chatPeople = (await svc.chatPeople(chat.chatId)).filter((p) => p.userId !== uid);
+      const size = await bot.call<number>("getChatMemberCount", { chat_id: chat.chatId }).catch(() => null);
+      b.chatSize = typeof size === "number" ? size : null;
+      b.chatTitle = chat.title;
+    }
+    return json(b);
+  }
   if (method === "PUT" && path === "/me") return json(await svc.updateMe(uid, body));
   if (method === "POST" && path === "/me/dm") {
     await svc.setCanDm(uid, body.allowed === true);
@@ -133,6 +146,12 @@ async function route(method: string, path: string, init: InitData, body: Record<
       return json(st);
     }
     return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && seg[2] === "payments" && seg[3] && seg[4] === "cancel") {
+    const p = await svc.cancelPayment(gid, uid, seg[3]);
+    const st = await svc.groupState(gid, uid);
+    await tell(env, bot, svc, st, (t, fmt) => t.noticePaymentCancelled(me(st), memberName(st, p.from), memberName(st, p.to), fmt(p.amount)));
+    return json(st);
   }
   if (method === "POST" && seg[2] === "payments" && seg[3] && (seg[4] === "confirm" || seg[4] === "reject")) {
     const p = await svc.resolvePayment(gid, uid, seg[3], seg[4] === "confirm");

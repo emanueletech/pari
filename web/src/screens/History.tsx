@@ -15,6 +15,7 @@ const ICONS: Record<string, string> = {
   payment_added: "wallet",
   payment_confirmed: "check",
   payment_rejected: "trash",
+  payment_cancelled: "trash",
   member_joined: "users",
   member_claimed: "users",
   member_added: "users",

@@ -115,6 +115,11 @@ export interface Bootstrap {
   chatWithoutGroup: boolean;
   /** Opened from an invite to a group the user is not in yet */
   needsJoin: boolean;
+  /** Opened from the bot's button in a group with no kitty: people the bot knows there */
+  chatPeople?: { userId: number; name: string }[];
+  /** How many people the group has, when Telegram says */
+  chatSize?: number | null;
+  chatTitle?: string | null;
 }
 
 export interface ExpenseInput {

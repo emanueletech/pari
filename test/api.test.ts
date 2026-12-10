@@ -334,6 +334,62 @@ describe("group news", () => {
   });
 });
 
+describe("group people and payments", () => {
+  it("offers the group's known people when creating a kitty from the bot's button", async () => {
+    // Telegram answers: 2 admins (one is a bot), 6 members.
+    bot = new Bot(TOKEN, async (url, init) => {
+      const method = url.split("/").pop()!;
+      calls.push({ method, params: JSON.parse(String(init.body)) });
+      let result: unknown = true;
+      if (method === "getChatAdministrators") result = [{ user: { id: 7, first_name: "Sara", is_bot: false } }, { user: { id: 99, first_name: "PariCassaBot", is_bot: true } }];
+      if (method === "getChatMemberCount") result = 6;
+      return new Response(JSON.stringify({ ok: true, result }));
+    });
+    // Luca wrote in the group, so the bot knows him; then Marco asks for /pari.
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -400, type: "supergroup", title: "Vacanze" }, from: { id: 3, first_name: "Luca" }, text: "/pari@PariCassaBot" } });
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -400, type: "supergroup", title: "Vacanze" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: "/pari" } });
+    const start = ((calls.at(-1)!.params.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0][0].url).split("startapp=")[1];
+    const opener: Who = { ...marco, chat: "chat-vacanze", start };
+    const boot = (await api<Bootstrap>(opener, "GET", "/bootstrap")).data;
+    expect(boot.chatWithoutGroup).toBe(true);
+    expect(boot.chatTitle).toBe("Vacanze");
+    expect(boot.chatSize).toBe(6);
+    expect(boot.chatPeople?.map((p) => p.name).sort()).toEqual(["Luca", "Sara"]);
+
+    // Marco keeps Sara, drops Luca, and tries to sneak in someone the bot never saw.
+    const gid = (await api<{ id: string }>(opener, "POST", "/groups", { name: "Vacanze", members: ["Pietro"], people: [7, 12345] })).data.id;
+    const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.members.map((m) => m.name).sort()).toEqual(["Marco", "Pietro", "Sara"]);
+    expect(st.members.find((m) => m.name === "Sara")?.userId).toBe(7);
+    expect(st.members.some((m) => m.userId === 12345)).toBe(false);
+    // Sara sees the kitty straight away.
+    const sara: Who = { id: 7, name: "Sara" };
+    expect((await api<Bootstrap>(sara, "GET", "/bootstrap")).data.groups.map((g) => g.id)).toContain(gid);
+  });
+
+  it("lets the people involved or the creator cancel a confirmed payment", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const [m, g, l] = st.members.map((x) => x.id);
+    await api(giulia, "POST", `/groups/${gid}/join`, { claim: g });
+    await api(luca, "POST", `/groups/${gid}/join`, { claim: l });
+    // Luca records he got 250 from Giulia (receiver records it: confirmed).
+    st = (await api<GroupState>(luca, "POST", `/groups/${gid}/payments`, { from: g, to: l, amount: 250 })).data;
+    const pay = st.payments.find((p) => p.status === "confirmed")!;
+    expect(st.balances[l]).toBe(-250);
+    // Marco is the creator: he can cancel it even if not involved.
+    st = (await api<GroupState>(marco, "POST", `/groups/${gid}/payments/${pay.id}/cancel`)).data;
+    expect(st.payments).toHaveLength(0);
+    expect(st.balances[l]).toBe(0);
+    // The payer can cancel too; a payment can only be cancelled once.
+    st = (await api<GroupState>(luca, "POST", `/groups/${gid}/payments`, { from: g, to: l, amount: 100 })).data;
+    const pay2 = st.payments[0];
+    expect((await api(stranger, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(403);
+    expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(200);
+    expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(404);
+  });
+});
+
 describe("delete and leave", () => {
   it("lets the creator delete the kitty and others leave it", async () => {
     const gid = await setupGroup();

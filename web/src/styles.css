@@ -127,6 +127,10 @@ button.row:active { background: color-mix(in srgb, var(--hint) 10%, transparent)
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-radius: 20px; background: color-mix(in srgb, var(--hint) 14%, transparent); font-size: 14px; }
 .chip button { border: 0; background: none; color: var(--hint); font-size: 16px; line-height: 1; padding: 0 2px; }
+button.chip.pick { border: 0; color: var(--text); padding: 6px 12px; font: inherit; font-size: 14px; }
+button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.chips-note { padding: 0 16px 10px; font-size: 13px; color: var(--hint); }
+.row.pay .avatar { background: var(--accent-soft); color: var(--accent-ink); }
 .add-line { display: flex; gap: 8px; padding: 4px 16px 14px; }
 .add-line input { flex: 1; border: 0; border-bottom: 1.5px solid var(--sep); background: transparent; outline: none; font-size: 16px; padding: 6px 2px; }
 

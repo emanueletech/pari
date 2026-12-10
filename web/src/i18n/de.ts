@@ -191,4 +191,13 @@ export const de: Dict = {
   kittyDeleted: "Kasse gelöscht",
   kittyLeft: "Du hast die Kasse verlassen",
   act_member_left: "{name} hat die Kasse verlassen",
+  fromGroup: "Aus der Gruppe {title}",
+  fromThisGroup: "Aus dieser Gruppe",
+  groupKnown: "Die Gruppe hat {size} Mitglieder: {known} kenne ich. Füge die anderen unten mit Namen hinzu.",
+  groupKnownNoSize: "Tippe, um jemanden zu entfernen. Füge die anderen unten mit Namen hinzu.",
+  paymentRow: "{from} → {to}",
+  paymentSub: "Zahlung · {date}",
+  cancelPayment: "Die Zahlung von {amount} von {from} an {to} stornieren?",
+  paymentCancelled: "Zahlung storniert",
+  act_payment_cancelled: "{who} hat eine Zahlung von {amount} storniert",
 };

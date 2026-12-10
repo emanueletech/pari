@@ -191,4 +191,13 @@ export const fr: Dict = {
   kittyDeleted: "Cagnotte supprimée",
   kittyLeft: "Tu as quitté la cagnotte",
   act_member_left: "{name} a quitté la cagnotte",
+  fromGroup: "Du groupe {title}",
+  fromThisGroup: "De ce groupe",
+  groupKnown: "Le groupe compte {size} personnes : j'en connais {known}. Ajoute les autres par leur nom ci-dessous.",
+  groupKnownNoSize: "Touche pour retirer quelqu'un. Ajoute les autres par leur nom ci-dessous.",
+  paymentRow: "{from} → {to}",
+  paymentSub: "Paiement · {date}",
+  cancelPayment: "Annuler le paiement de {amount} de {from} à {to} ?",
+  paymentCancelled: "Paiement annulé",
+  act_payment_cancelled: "{who} a annulé un paiement de {amount}",
 };

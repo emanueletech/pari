@@ -29,6 +29,7 @@ export interface BotTexts {
   noticePayment: (from: string, to: string, amount: string) => string;
   noticeRecurring: (title: string, amount: string, people: number) => string;
   noticeKittyDeleted: (who: string, group: string) => string;
+  noticePaymentCancelled: (who: string, from: string, to: string, amount: string) => string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -70,6 +71,7 @@ const it: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> ha dato ${a} a <b>${to}</b>`,
   noticeRecurring: (t, a, n) => `🔁 Aggiunta in automatico <b>${t}</b>: ${a}, divisa tra ${n} ${n === 1 ? "persona" : "persone"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> ha eliminato la cassa <b>${g}</b>. Da ora non scrivo più qui.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> ha annullato il pagamento di ${a} da ${f} a ${to}`,
 };
 
 const en: BotTexts = {
@@ -102,6 +104,7 @@ const en: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> paid ${a} to <b>${to}</b>`,
   noticeRecurring: (t, a, n) => `🔁 Added automatically: <b>${t}</b>, ${a}, split between ${n} ${n === 1 ? "person" : "people"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> deleted the kitty <b>${g}</b>. I won't post here any more.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelled the ${a} payment from ${f} to ${to}`,
 };
 
 const es: BotTexts = {
@@ -134,6 +137,7 @@ const es: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> pagó ${a} a <b>${to}</b>`,
   noticeRecurring: (t, a, n) => `🔁 Añadido automáticamente: <b>${t}</b>, ${a}, dividido entre ${n} ${n === 1 ? "persona" : "personas"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> eliminó el bote <b>${g}</b>. Ya no escribiré aquí.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> anuló el pago de ${a} de ${f} a ${to}`,
 };
 
 const pt: BotTexts = {
@@ -166,6 +170,7 @@ const pt: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> pagou ${a} a <b>${to}</b>`,
   noticeRecurring: (t, a, n) => `🔁 Adicionado automaticamente: <b>${t}</b>, ${a}, dividido entre ${n} ${n === 1 ? "pessoa" : "pessoas"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> excluiu a vaquinha <b>${g}</b>. Não vou mais escrever aqui.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelou o pagamento de ${a} de ${f} para ${to}`,
 };
 
 const de: BotTexts = {
@@ -198,6 +203,7 @@ const de: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> hat <b>${to}</b> ${a} gezahlt`,
   noticeRecurring: (t, a, n) => `🔁 Automatisch hinzugefügt: <b>${t}</b>, ${a}, geteilt durch ${n} ${n === 1 ? "Person" : "Personen"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> hat die Kasse <b>${g}</b> gelöscht. Ich schreibe hier nicht mehr.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> hat die Zahlung von ${a} von ${f} an ${to} storniert`,
 };
 
 const fr: BotTexts = {
@@ -230,6 +236,7 @@ const fr: BotTexts = {
   noticePayment: (f, to, a) => `💸 <b>${f}</b> a payé ${a} à <b>${to}</b>`,
   noticeRecurring: (t, a, n) => `🔁 Ajouté automatiquement : <b>${t}</b>, ${a}, partagé entre ${n} ${n === 1 ? "personne" : "personnes"}`,
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> a supprimé la cagnotte <b>${g}</b>. Je n'écrirai plus ici.`,
+  noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> a annulé le paiement de ${a} de ${f} à ${to}`,
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };

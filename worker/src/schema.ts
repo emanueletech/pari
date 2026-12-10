@@ -111,6 +111,17 @@ export const MIGRATIONS: string[][] = [
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
   ],
+  [
+    // People the bot has seen in a group chat (admins, people who used it there).
+    // Telegram gives bots no member list, so this is what new kitties can offer to add.
+    `CREATE TABLE IF NOT EXISTS chat_users (
+      chat_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      first_name TEXT NOT NULL,
+      seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (chat_id, user_id)
+    )`,
+  ],
 ];
 
 let migrated = false;
