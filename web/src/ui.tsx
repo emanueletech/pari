@@ -35,7 +35,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
 export function Mascot({ size = 92 }: { size?: number }) {
   return (
     <svg class="mascot" width={size} height={size} viewBox="90 90 460 470" aria-hidden="true">
-      <circle cx="320" cy="338" r="214" fill="#14805F" />
+      <circle cx="320" cy="338" r="214" fill="#D08A12" />
       <circle cx="320" cy="320" r="214" fill="#F7B733" />
       <circle cx="320" cy="320" r="182" fill="#FFCB4F" />
       <circle cx="320" cy="320" r="182" fill="none" stroke="#E69B12" stroke-width="10" stroke-dasharray="2 22" stroke-linecap="round" />
