@@ -415,6 +415,27 @@ export class Service {
     return id;
   }
 
+  /** "Sono io" tapped under a notice in the kitty's own Telegram group: claims that placeholder. */
+  async claimFromChat(
+    memberId: string,
+    chatId: number,
+    user: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string },
+  ): Promise<{ ok: true; name: string; group: string } | { ok: false; reason: "gone" | "taken" | "member" }> {
+    const m = await this.db
+      .prepare(`SELECT m.id, m.name, m.user_id, g.id AS gid, g.name AS gname FROM members m JOIN groups g ON g.id = m.group_id WHERE m.id = ? AND g.tg_chat_id = ?`)
+      .bind(memberId, chatId)
+      .first<{ id: string; name: string; user_id: number | null; gid: string; gname: string }>();
+    if (!m) return { ok: false, reason: "gone" };
+    if (await this.myMemberId(m.gid, user.id)) return { ok: false, reason: "member" };
+    if (m.user_id) return { ok: false, reason: "taken" };
+    await this.upsertUser(user);
+    const r = await this.db.prepare(`UPDATE members SET user_id = ? WHERE id = ? AND user_id IS NULL`).bind(user.id, m.id).run();
+    if (!r.meta.changes) return { ok: false, reason: "taken" };
+    await this.rememberChatUser(chatId, user.id, user.first_name);
+    await this.log(m.gid, user.id, "member_claimed", { member: m.id });
+    return { ok: true, name: m.name, group: m.gname };
+  }
+
   async addPlaceholder(groupId: string, userId: number, body: Record<string, unknown>): Promise<string> {
     await this.requireMember(groupId, userId);
     const name = cleanText(body.name, MAX_NAME);

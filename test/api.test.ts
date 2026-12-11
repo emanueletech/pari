@@ -525,6 +525,23 @@ describe("group mentions and tidy commands", () => {
     expect(text).toContain(`<a href="tg://user?id=3">Luca</a> 10,00`);
     expect(text).toContain("Pietro 10,00");
     expect(text).not.toContain("Marco 10,00");
+
+    // Pietro is only a name: the notice offers "👋 Sono Pietro", and tapping it ties him to his account.
+    const sent = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!;
+    const rows = (sent.params.reply_markup as { inline_keyboard: { text: string; callback_data?: string }[][] }).inline_keyboard;
+    expect(rows.map((r) => r[0].text)).toEqual(["Apri Pari", "👋 Sono Pietro"]);
+    const tap = async (from: { id: number; first_name: string; username?: string }, data: string, chat = -100) => {
+      await handleUpdate(env, bot, svc, { callback_query: { id: "cb", from: { ...from, language_code: "it" }, data, message: { chat: { id: chat } } } });
+      return String(calls.filter((c) => c.method === "answerCallbackQuery").at(-1)!.params.text);
+    };
+    expect(await tap({ id: 3, first_name: "Luca" }, rows[1][0].callback_data!)).toContain("Fai già parte");
+    expect(await tap({ id: 8, first_name: "Piero" }, rows[1][0].callback_data!, -999)).toContain("Non riesco");
+    expect(await tap({ id: 8, first_name: "Pietro", username: "pietro_b" }, rows[1][0].callback_data!)).toContain("ora sei Pietro nella cassa Casa Monti");
+    expect(await tap({ id: 9, first_name: "Eve" }, rows[1][0].callback_data!)).toContain("già collegato");
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Pane", amount: 400, payer: m, mode: "equal", parts, date: today() });
+    const next = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!;
+    expect(String(next.params.text)).toContain("@pietro_b 1,00");
+    expect((next.params.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard).toHaveLength(1);
   });
 });
 

@@ -43,6 +43,11 @@ export interface BotTexts {
   noticePlus: (who: string) => string;
   adminHint: string;
   adminButton: string;
+  claimButton: (name: string) => string;
+  claimDone: (name: string, group: string) => string;
+  claimTaken: string;
+  claimAlready: string;
+  claimFailed: string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -98,6 +103,11 @@ const it: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> ha attivato Pari Plus per questa cassa: scontrini in foto, spese in altre valute ed etichette personalizzate per tutti.`,
   adminHint: "🧹 Per tenere pulito il gruppo posso cancellare i comandi a cui rispondo, ma devo essere amministratore con il solo permesso «Elimina messaggi».",
   adminButton: "Rendimi amministratore",
+  claimButton: (n) => `👋 Sono ${n}`,
+  claimDone: (n, g) => `Fatto: ora sei ${n} nella cassa ${g}`,
+  claimTaken: "Questo nome è già collegato a qualcun altro",
+  claimAlready: "Fai già parte di questa cassa",
+  claimFailed: "Non riesco a collegarti: apri Pari e scegli il tuo nome",
 };
 
 const en: BotTexts = {
@@ -144,6 +154,11 @@ const en: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> turned on Pari Plus for this kitty: receipt photos, expenses in other currencies and custom labels for everyone.`,
   adminHint: "🧹 To keep the group tidy I can delete the commands I answer, but I need to be an admin with just the «Delete messages» right.",
   adminButton: "Make me admin",
+  claimButton: (n) => `👋 I'm ${n}`,
+  claimDone: (n, g) => `Done: you are now ${n} in the kitty ${g}`,
+  claimTaken: "This name is already linked to someone else",
+  claimAlready: "You are already in this kitty",
+  claimFailed: "I can't link you: open Pari and pick your name",
 };
 
 const es: BotTexts = {
@@ -190,6 +205,11 @@ const es: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> activó Pari Plus en este bote: tickets en foto, gastos en otras monedas y etiquetas propias para todos.`,
   adminHint: "🧹 Para mantener el grupo ordenado puedo borrar los comandos a los que respondo, pero necesito ser administrador solo con el permiso «Eliminar mensajes».",
   adminButton: "Hazme administrador",
+  claimButton: (n) => `👋 Soy ${n}`,
+  claimDone: (n, g) => `Listo: ahora eres ${n} en el bote ${g}`,
+  claimTaken: "Este nombre ya está vinculado a otra persona",
+  claimAlready: "Ya formas parte de este bote",
+  claimFailed: "No puedo vincularte: abre Pari y elige tu nombre",
 };
 
 const pt: BotTexts = {
@@ -236,6 +256,11 @@ const pt: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> ativou o Pari Plus nesta vaquinha: recibos por foto, gastos em outras moedas e etiquetas próprias para todos.`,
   adminHint: "🧹 Para manter o grupo limpo posso apagar os comandos que respondo, mas preciso ser administrador só com a permissão «Apagar mensagens».",
   adminButton: "Me torne administrador",
+  claimButton: (n) => `👋 Sou ${n}`,
+  claimDone: (n, g) => `Pronto: agora você é ${n} na vaquinha ${g}`,
+  claimTaken: "Este nome já está ligado a outra pessoa",
+  claimAlready: "Você já faz parte desta vaquinha",
+  claimFailed: "Não consigo te ligar: abra o Pari e escolha seu nome",
 };
 
 const de: BotTexts = {
@@ -282,6 +307,11 @@ const de: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> hat Pari Plus für diese Kasse aktiviert: Belege per Foto, Ausgaben in anderen Währungen und eigene Etiketten für alle.`,
   adminHint: "🧹 Damit die Gruppe aufgeräumt bleibt, kann ich die Befehle löschen, auf die ich antworte. Dafür muss ich Admin sein, nur mit dem Recht «Nachrichten löschen».",
   adminButton: "Mach mich zum Admin",
+  claimButton: (n) => `👋 Ich bin ${n}`,
+  claimDone: (n, g) => `Erledigt: du bist jetzt ${n} in der Kasse ${g}`,
+  claimTaken: "Dieser Name ist schon mit jemand anderem verbunden",
+  claimAlready: "Du bist schon in dieser Kasse",
+  claimFailed: "Ich kann dich nicht verbinden: öffne Pari und wähle deinen Namen",
 };
 
 const fr: BotTexts = {
@@ -328,6 +358,11 @@ const fr: BotTexts = {
   noticePlus: (w) => `✨ <b>${w}</b> a activé Pari Plus pour cette cagnotte : tickets en photo, dépenses dans d'autres devises et étiquettes personnalisées pour tous.`,
   adminHint: "🧹 Pour garder le groupe propre, je peux supprimer les commandes auxquelles je réponds, mais je dois être administrateur avec le seul droit « Supprimer des messages ».",
   adminButton: "Fais-moi administrateur",
+  claimButton: (n) => `👋 Je suis ${n}`,
+  claimDone: (n, g) => `C'est fait : tu es maintenant ${n} dans la cagnotte ${g}`,
+  claimTaken: "Ce nom est déjà lié à quelqu'un d'autre",
+  claimAlready: "Tu fais déjà partie de cette cagnotte",
+  claimFailed: "Je n'arrive pas à te lier : ouvre Pari et choisis ton nom",
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };

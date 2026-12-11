@@ -167,6 +167,10 @@ async function route(method: string, path: string, init: InitData, body: Record<
           })
           .join(", ");
         return `${head}\n${t.noticeOwes(memberName(st, e.payer), list)}`;
+      }, (t) => {
+        // Names nobody has claimed yet get a "👋 Sono …" button, so the next notice can tag them.
+        const unclaimed = owers.map((s) => st.members.find((x) => x.id === s.member)).filter((m) => m && !m.userId).slice(0, 4);
+        return unclaimed.map((m) => [{ text: t.claimButton(m!.name), callback_data: `c:${m!.id}` }]);
       });
     }
     return json({ ...st, createdExpense: r.id });
@@ -279,8 +283,8 @@ function me(st: GroupState): string {
 }
 
 /** Group news must never break the request that triggered it. */
-async function tell(env: Env, bot: Bot, svc: Service, st: GroupState, make: Parameters<typeof notifyGroup>[4]): Promise<void> {
-  await notifyGroup(env, bot, svc, st, make).catch((e) => console.error("notify", e));
+async function tell(env: Env, bot: Bot, svc: Service, st: GroupState, make: Parameters<typeof notifyGroup>[4], rows?: Parameters<typeof notifyGroup>[5]): Promise<void> {
+  await notifyGroup(env, bot, svc, st, make, rows).catch((e) => console.error("notify", e));
 }
 
 /** Group news lead with the expense's emoji label instead of the generic one. */

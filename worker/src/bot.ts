@@ -23,7 +23,7 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
   await bot.call("setWebhook", {
     url,
     secret_token: await webhookSecret(env.BOT_TOKEN),
-    allowed_updates: ["message", "inline_query", "my_chat_member", "pre_checkout_query"],
+    allowed_updates: ["message", "inline_query", "my_chat_member", "pre_checkout_query", "callback_query"],
     drop_pending_updates: false,
   });
   done.push("webhook");
@@ -74,6 +74,12 @@ interface Update {
     from?: { id: number; first_name: string; is_bot?: boolean };
     new_chat_member: { status: string };
   };
+  callback_query?: {
+    id: string;
+    from: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean };
+    data?: string;
+    message?: { chat: { id: number } };
+  };
   pre_checkout_query?: {
     id: string;
     from: { id: number; language_code?: string };
@@ -95,6 +101,19 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const st = u.new_chat_member.status;
     if (st === "left" || st === "kicked") await svc.forgetChat(u.chat.id);
     else if (u.from && !u.from.is_bot && u.chat.type !== "private") await svc.rememberChatUser(u.chat.id, u.from.id, u.from.first_name);
+    return;
+  }
+
+  // "👋 Sono Matteo" under a group notice: ties that name in the kitty to whoever tapped it.
+  if (update.callback_query) {
+    const q = update.callback_query;
+    const t = TEXTS[pickLang(q.from.language_code)];
+    let text = t.claimFailed;
+    if (q.data?.startsWith("c:") && q.message && !q.from.is_bot) {
+      const r = await svc.claimFromChat(q.data.slice(2), q.message.chat.id, q.from);
+      text = r.ok ? t.claimDone(r.name, r.group) : r.reason === "taken" ? t.claimTaken : r.reason === "member" ? t.claimAlready : t.claimFailed;
+    }
+    await bot.call("answerCallbackQuery", { callback_query_id: q.id, text, show_alert: false }).catch(() => {});
     return;
   }
 
@@ -276,13 +295,28 @@ export function openKeyboard(env: Env, lang: Lang, invite: string) {
 // ---------- news posted in the kitty's Telegram group ----------
 
 /** Posts a line about the kitty in its linked group chat, if it has one and notifications are on. */
-export async function notifyGroup(env: Env, bot: Bot, svc: Service, st: GroupState, make: (t: BotTexts, fmt: (cents: number) => string) => string): Promise<boolean> {
+export async function notifyGroup(
+  env: Env,
+  bot: Bot,
+  svc: Service,
+  st: GroupState,
+  make: (t: BotTexts, fmt: (cents: number) => string) => string,
+  /** Extra button rows under "Apri Pari" */
+  rows?: (t: BotTexts) => { text: string; callback_data: string }[][],
+): Promise<boolean> {
   const target = await svc.chatTarget(st.id);
   if (!target) return false;
   const t = TEXTS[target.lang];
   const text = make(t, (c) => money(c, st.currency, target.lang));
+  const keyboard = openKeyboard(env, target.lang, st.invite).reply_markup.inline_keyboard as unknown[][];
   const send = (chatId: number) =>
-    bot.call("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...openKeyboard(env, target.lang, st.invite) });
+    bot.call("sendMessage", {
+      chat_id: chatId,
+      text,
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      reply_markup: { inline_keyboard: [...keyboard, ...(rows?.(t) ?? [])] },
+    });
   try {
     await send(target.chatId);
     return true;
