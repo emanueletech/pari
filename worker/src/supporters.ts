@@ -11,10 +11,6 @@ const W = 720;
 
 const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const TIERS: { tier: Tier; label: string }[] = [
-  { tier: "diamond", label: "💎 DIAMANTE · DIAMOND" },
-  { tier: "gold", label: "🌟 ORO · GOLD" },
-];
 
 /** Lays names out in rows that fit the card, estimating width from length. */
 function rows(names: string[], size: number, maxWidth: number): string[][] {
@@ -35,15 +31,33 @@ function rows(names: string[], size: number, maxWidth: number): string[][] {
   return out;
 }
 
-export function supportersSvg(list: { tier: Tier; name: string | null }[]): string {
+type SvgText = { title: string; sub: string; diamond: string; gold: string; empty: string; others: (n: number) => string };
+
+// The README card is bilingual (the README is too); the page uses the visitor's language.
+const SVG_TEXT: Record<Lang | "bilingual", SvgText> = {
+  bilingual: { title: "Sostenitori di Pari ✨", sub: "Supporters · grazie a chi offre un caffè: Pari resta gratis per tutti.", diamond: "💎 DIAMANTE · DIAMOND", gold: "🌟 ORO · GOLD", empty: "Ancora nessuno · No one yet: offri tu il primo caffè ☕", others: (n) => `⭐ e altri ${n} sostenitori · and ${n} more` },
+  it: { title: "Sostenitori di Pari ✨", sub: "Grazie a chi offre un caffè: Pari resta gratis per tutti.", diamond: "💎 DIAMANTE", gold: "🌟 ORO", empty: "Ancora nessuno: offri tu il primo caffè ☕", others: (n) => `⭐ e altri ${n} sostenitori` },
+  en: { title: "Pari supporters ✨", sub: "Thanks to everyone who buys a coffee: Pari stays free for all.", diamond: "💎 DIAMOND", gold: "🌟 GOLD", empty: "No one yet: buy the first coffee ☕", others: (n) => `⭐ and ${n} more supporters` },
+  es: { title: "Mecenas de Pari ✨", sub: "Gracias a quien invita un café: Pari sigue gratis para todos.", diamond: "💎 DIAMANTE", gold: "🌟 ORO", empty: "Todavía nadie: invita tú el primer café ☕", others: (n) => `⭐ y ${n} mecenas más` },
+  pt: { title: "Apoiadores do Pari ✨", sub: "Obrigado a quem paga um café: o Pari continua grátis para todos.", diamond: "💎 DIAMANTE", gold: "🌟 OURO", empty: "Ninguém ainda: pague você o primeiro café ☕", others: (n) => `⭐ e mais ${n} apoiadores` },
+  de: { title: "Unterstützer von Pari ✨", sub: "Danke an alle, die einen Kaffee spendieren: Pari bleibt für alle kostenlos.", diamond: "💎 DIAMANT", gold: "🌟 GOLD", empty: "Noch niemand: spendier du den ersten Kaffee ☕", others: (n) => `⭐ und ${n} weitere Unterstützer` },
+  fr: { title: "Les soutiens de Pari ✨", sub: "Merci à ceux qui offrent un café : Pari reste gratuit pour tous.", diamond: "💎 DIAMANT", gold: "🌟 OR", empty: "Personne encore : offre le premier café ☕", others: (n) => `⭐ et ${n} autres soutiens` },
+};
+
+export function supportersSvg(list: { tier: Tier; name: string | null }[], lang: Lang | "bilingual" = "bilingual"): string {
+  const tx = SVG_TEXT[lang];
   const parts: string[] = [];
   let y = 58;
-  parts.push(`<text x="36" y="${y}" fill="#fff" font-size="30" font-weight="800">Sostenitori di Pari ✨</text>`);
+  parts.push(`<text x="36" y="${y}" fill="#fff" font-size="30" font-weight="800">${xml(tx.title)}</text>`);
   y += 28;
-  parts.push(`<text x="36" y="${y}" fill="${SOFT}" font-size="16">Supporters · grazie a chi offre un caffè: Pari resta gratis per tutti.</text>`);
+  parts.push(`<text x="36" y="${y}" fill="${SOFT}" font-size="16">${xml(tx.sub)}</text>`);
   y += 18;
 
-  for (const { tier, label } of TIERS) {
+  const tiers: { tier: Tier; label: string }[] = [
+    { tier: "diamond", label: tx.diamond },
+    { tier: "gold", label: tx.gold },
+  ];
+  for (const { tier, label } of tiers) {
     const names = list.filter((s) => s.tier === tier && s.name).map((s) => s.name!);
     if (!names.length) continue;
     const size = tier === "diamond" ? 20 : 18;
@@ -62,10 +76,10 @@ export function supportersSvg(list: { tier: Tier; name: string | null }[]): stri
 
   const others = list.filter((s) => s.tier === "star" || !s.name).length;
   y += 34;
-  const foot = list.length === 0 ? "Ancora nessuno: offri tu il primo caffè ☕ · pari.printzone3d.com" : others ? `⭐ e altri ${others} sostenitori · pari.printzone3d.com` : "pari.printzone3d.com";
+  const foot = list.length === 0 ? `${tx.empty} · pari.printzone3d.com` : others ? `${tx.others(others)} · pari.printzone3d.com` : "pari.printzone3d.com";
   parts.push(`<text x="36" y="${y}" fill="${SOFT}" font-size="15">${xml(foot)}</text>`);
   const h = y + 30;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-family="Figtree, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-label="Sostenitori di Pari">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-family="Figtree, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-label="${xml(tx.title)}">
 <rect width="${W}" height="${h}" rx="24" fill="${GREEN}"/>
 ${parts.join("\n")}
 </svg>`;

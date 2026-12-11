@@ -29,12 +29,13 @@ export default {
     // Public supporters list (only people who said yes; no amounts).
     if (path === "/supporters.svg" || path === "/sostenitori" || path === "/supporters") {
       await migrate(env.DB);
-      const svg = supportersSvg(await new Service(env.DB).supporters());
+      const list = await new Service(env.DB).supporters();
       if (path === "/supporters.svg") {
+        const svg = supportersSvg(list);
         return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS } });
       }
       const lang = pageLang(url, req.headers.get("accept-language"));
-      return new Response(supportersPage(svg, env.BOT_USERNAME, lang), {
+      return new Response(supportersPage(supportersSvg(list, lang), env.BOT_USERNAME, lang), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", vary: "accept-language", ...SECURITY_HEADERS },
       });
     }

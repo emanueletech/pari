@@ -593,11 +593,11 @@ describe("supporters list", () => {
     expect(svg).toContain(">Bruno<");
     expect(svg).not.toContain("Carla");
     expect(svg).not.toContain("Dario");
-    expect(svg).toContain("e altri 2 sostenitori");
+    expect(svg).toContain("e altri 2 sostenitori · and 2 more");
     const page = (path: string, al?: string) => worker.fetch(new Request(`https://pari.test${path}`, { headers: al ? { "accept-language": al } : {} }), env, ctx).then((r) => r.text());
     expect(await page("/sostenitori")).toContain('<html lang="it">');
     expect(await page("/supporters")).toContain("Pari supporters");
-    expect(await page("/sostenitori", "de-DE,de;q=0.9")).toContain("Unterstützer von Pari");
+    expect(await page("/sostenitori", "de-DE,de;q=0.9")).toContain("und 2 weitere Unterstützer");
     expect(await page("/supporters?lang=fr", "it-IT")).toContain("Les soutiens de Pari");
 
     // The choice can be changed from the app.
