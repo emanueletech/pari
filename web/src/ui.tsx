@@ -71,11 +71,14 @@ export function Credits() {
 }
 
 // ---------- avatars ----------
-export function Avatar({ member, size }: { member: Pick<Member, "id" | "name" | "photo" | "userId">; size?: "sm" }) {
+export function Avatar({ member, size }: { member: Pick<Member, "id" | "name" | "photo" | "userId"> & { supporter?: boolean }; size?: "sm" }) {
   const [broken, setBroken] = useState(false);
   const ghost = !member.userId;
   return (
-    <div class={`avatar ${size ?? ""} ${ghost ? "ghost" : ""}`} style={ghost ? undefined : { background: `hsl(${hueFor(member.id)} 55% 48%)` }}>
+    <div
+      class={`avatar ${size ?? ""} ${ghost ? "ghost" : ""} ${member.supporter ? "supporter" : ""}`}
+      style={ghost ? undefined : { background: `hsl(${hueFor(member.id)} 55% 48%)` }}
+    >
       {member.photo && !broken ? <img src={member.photo} alt="" onError={() => setBroken(true)} /> : initials(member.name)}
     </div>
   );

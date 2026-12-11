@@ -336,7 +336,9 @@ export async function notifyGroup(
 
 /** Member name as the group sees it. */
 export function memberName(st: GroupState, id: string): string {
-  return escapeHtml(st.members.find((m) => m.id === id)?.name ?? "?");
+  const m = st.members.find((x) => x.id === id);
+  // Tip supporters carry their sparkle in the group news too.
+  return escapeHtml(m?.name ?? "?") + (m?.supporter ? " ✨" : "");
 }
 
 /** Removes the command that started the bot, so the group keeps only the bot's answer.

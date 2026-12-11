@@ -465,6 +465,11 @@ describe("Pari Plus and Stars", () => {
     expect((await api<Bootstrap>(marco, "GET", "/bootstrap")).data.me.supporter).toBe(true);
     const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
     expect(st.members.find((x) => x.isMe)?.supporter).toBe(true);
+    // ...and in the group news.
+    await handleUpdate(env, bot, svc, { message: { chat: { id: -100, type: "supergroup", title: "Casa" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: `/start g_${st.invite}` } });
+    const [m, g] = st.members.map((x) => x.id);
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Pane", amount: 400, payer: m, mode: "equal", parts: [m, g].map((id) => ({ member: id, value: 1 })), date: today() });
+    expect(String(calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!.params.text)).toContain("<b>Marco ✨</b> ha aggiunto");
   });
 
   it("with Plus: own labels, other currencies and receipt photos", async () => {
