@@ -106,7 +106,7 @@ button.row:active { background: color-mix(in srgb, var(--hint) 10%, transparent)
 .field select { appearance: none; }
 .err { color: var(--danger); font-size: 13.5px; margin: -6px 16px 12px; }
 
-.amount-input { text-align: center; padding: 18px 16px 6px; }
+.amount-input { text-align: center; padding: 50px 16px 6px; }
 .amount-input input { width: 100%; border: 0; background: transparent; outline: none; text-align: center; font: 800 44px var(--brand-font); color: var(--text); font-variant-numeric: tabular-nums; }
 .amount-input .cur { color: var(--hint); font: 700 18px var(--brand-font); }
 .title-input { text-align: center; padding: 0 16px 16px; }
@@ -254,7 +254,6 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .tut-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #1FA37A; }
 .tut-card figcaption { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; line-height: 1.35; color: var(--sub); }
 .tut-card figcaption b { color: var(--text); font-size: 16px; }
-.tutorial.compact .tut-card figcaption { display: none; }
 .tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .tut-nav .btn[disabled] { opacity: .35; }
 .tut-dots { display: flex; gap: 6px; }

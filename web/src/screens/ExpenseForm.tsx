@@ -220,8 +220,11 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
             placeholder={t("amountPh")}
             value={amountText}
             autoFocus={!editing}
-            onInput={(e) => (setAmountText(e.currentTarget.value), setErr(null))}
+            onInput={(e) => (setAmountText(numeric(e.currentTarget)), setErr(null))}
             aria-label={t("amountPh")}
+            autoComplete="off"
+            autoCorrect="off"
+            spellcheck={false}
           />
           <div class="cur-wrap">
             <select class="cur-select" value={cur} aria-label={t("currency")} onChange={(e) => pickCurrency(e.currentTarget.value)}>
@@ -325,12 +328,27 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
                 value={weights[m.id]}
                 style={{ width: "56px" }}
                 onClick={(e) => e.stopPropagation()}
-                onInput={(e) => setWeights((w) => ({ ...w, [m.id]: e.currentTarget.value }))}
+                onInput={(e) => {
+                  const v = numeric(e.currentTarget);
+                  setWeights((w) => ({ ...w, [m.id]: v }));
+                }}
+                autoComplete="off"
                 aria-label={t("shares")}
               />
             )}
             {mode === "exact" ? (
-              <input class="mini-input" inputMode="decimal" placeholder="0,00" value={exacts[m.id]} onInput={(e) => (setExacts((x) => ({ ...x, [m.id]: e.currentTarget.value })), setErr(null))} />
+              <input
+                class="mini-input"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0,00"
+                value={exacts[m.id]}
+                onInput={(e) => {
+                  const v = numeric(e.currentTarget);
+                  setExacts((x) => ({ ...x, [m.id]: v }));
+                  setErr(null);
+                }}
+              />
             ) : (
               <span class="amount muted" style={{ minWidth: "72px", textAlign: "right" }}>
                 {preview?.get(m.id) !== undefined ? fmt(preview.get(m.id)!) : ""}
@@ -395,4 +413,15 @@ async function shrinkImage(file: File): Promise<string> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Amount fields keep only digits, dots and commas: desktop keyboards would otherwise let letters in. */
+function numeric(el: HTMLInputElement): string {
+  const v = el.value.replace(/[^\d.,]/g, "");
+  if (v !== el.value) {
+    const pos = Math.max(0, (el.selectionStart ?? v.length) - (el.value.length - v.length));
+    el.value = v;
+    el.setSelectionRange(pos, pos);
+  }
+  return v;
 }
