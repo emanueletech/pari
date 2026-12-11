@@ -2,7 +2,7 @@
 import { pickLang, type GroupState } from "../../shared/types";
 import { categoryEmoji } from "../../shared/categories";
 import { validateInitData, type InitData } from "./auth";
-import { buildCard, memberName, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
+import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
 import { HttpError, Service } from "./service";
 import { Bot, escapeHtml } from "./telegram";
@@ -98,7 +98,22 @@ async function route(method: string, path: string, init: InitData, body: Record<
     const r = await svc.addExpense(gid, uid, body);
     const st = await svc.groupState(gid, uid);
     const e = st.expenses.find((x) => x.id === r.id);
-    if (e) await tell(env, bot, svc, st, (t, fmt) => withEmoji(t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length), e.category));
+    if (e) {
+      // Tag whoever owes a share, so they hear about it without opening the app.
+      const handles = await svc.usernames(gid);
+      const owers = e.shares.filter((s) => s.member !== e.payer && s.amount > 0);
+      await tell(env, bot, svc, st, (t, fmt) => {
+        const head = withEmoji(t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length), e.category);
+        if (!owers.length) return head;
+        const list = owers
+          .map((s) => {
+            const m = st.members.find((x) => x.id === s.member);
+            return `${mention(m?.name ?? "?", m?.userId ?? null, handles.get(s.member) ?? null)} ${fmt(s.amount)}`;
+          })
+          .join(", ");
+        return `${head}\n${t.noticeOwes(memberName(st, e.payer), list)}`;
+      });
+    }
     return json({ ...st, createdExpense: r.id });
   }
   if (seg[2] === "expenses" && seg[3]) {

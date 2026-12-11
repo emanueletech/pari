@@ -53,6 +53,7 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
 
 interface Update {
   message?: {
+    message_id?: number;
     chat: { id: number; type: string; title?: string };
     from?: { id: number; first_name: string; language_code?: string; is_bot?: boolean };
     text?: string;
@@ -102,12 +103,14 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
       const linked = await svc.linkChatByInvite(payload.slice(2), m.from.id, chat);
       if (linked) await bot.tryMessage(m.chat.id, t.chatLinked(escapeHtml(linked.name)), openKeyboard(env, lang, payload.slice(2)));
       else await bot.tryMessage(m.chat.id, t.chatLinkFailed);
+      await tidy(bot, m);
     } else if (m.chat.type !== "private" && (cmd === "/pari" || cmd === "/start")) {
       // The button carries this chat's token: the kitty opened from it will post its news here.
       const token = await svc.chatToken(m.chat.id, m.chat.title ?? null, lang);
       await bot.tryMessage(m.chat.id, t.groupOpen, {
         reply_markup: { inline_keyboard: [[{ text: t.openButton, url: openLink(env, `l_${token}`) }]] },
       });
+      await tidy(bot, m);
     }
     return;
   }
@@ -240,4 +243,17 @@ export async function notifyGroup(env: Env, bot: Bot, svc: Service, st: GroupSta
 /** Member name as the group sees it. */
 export function memberName(st: GroupState, id: string): string {
   return escapeHtml(st.members.find((m) => m.id === id)?.name ?? "?");
+}
+
+/** Removes the command that started the bot, so the group keeps only the bot's answer.
+ *  Telegram allows it only when the bot is an admin with "delete messages": otherwise it stays. */
+async function tidy(bot: Bot, m: { chat: { id: number }; message_id?: number }): Promise<void> {
+  if (m.message_id) await bot.call("deleteMessage", { chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
+}
+
+/** How to call someone in a group message: @username, or a mention by id that still notifies them. */
+export function mention(name: string, userId: number | null, username: string | null): string {
+  if (username) return `@${escapeHtml(username)}`;
+  if (userId) return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
+  return escapeHtml(name);
 }

@@ -316,6 +316,15 @@ export class Service {
     ]);
   }
 
+  /** Telegram usernames of the kitty's members who have an account, for mentions in the group. */
+  async usernames(groupId: string): Promise<Map<string, string | null>> {
+    const rows = await this.db
+      .prepare(`SELECT m.id, u.username FROM members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ?`)
+      .bind(groupId)
+      .all<{ id: string; username: string | null }>();
+    return new Map(rows.results.map((r) => [r.id, r.username]));
+  }
+
   /** Where a kitty's news goes, if anywhere. */
   async chatTarget(groupId: string): Promise<{ chatId: number; lang: Lang } | null> {
     const g = await this.db.prepare(`SELECT tg_chat_id, tg_lang, notify FROM groups WHERE id = ?`).bind(groupId).first<{ tg_chat_id: number | null; tg_lang: string | null; notify: number }>();

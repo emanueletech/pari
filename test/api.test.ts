@@ -38,11 +38,12 @@ interface Who {
   chat?: string;
   start?: string;
   dm?: boolean;
+  username?: string;
 }
 
 async function api<T = any>(who: Who, method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
   const params: Record<string, string> = {
-    user: JSON.stringify({ id: who.id, first_name: who.name, language_code: "it", allows_write_to_pm: who.dm ?? false }),
+    user: JSON.stringify({ id: who.id, first_name: who.name, language_code: "it", allows_write_to_pm: who.dm ?? false, ...(who.username ? { username: who.username } : {}) }),
     auth_date: String(Math.floor(Date.now() / 1000)),
   };
   if (who.chat) {
@@ -387,6 +388,29 @@ describe("group people and payments", () => {
     expect((await api(stranger, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(403);
     expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(200);
     expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(404);
+  });
+});
+
+describe("group mentions and tidy commands", () => {
+  it("tags who owes a share and removes the command that linked the group", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const [m, g, l] = st.members.map((x) => x.id);
+    await api({ ...giulia, username: "giulia_r" }, "POST", `/groups/${gid}/join`, { claim: g });
+    // Luca has an account but no username; the third person is only a name.
+    await api(luca, "POST", `/groups/${gid}/join`, { claim: l });
+    const pietro = (await api<GroupState>(marco, "POST", `/groups/${gid}/members`, { name: "Pietro" })).data.members.find((x) => x.name === "Pietro")!.id;
+    await handleUpdate(env, bot, svc, { message: { message_id: 77, chat: { id: -100, type: "supergroup", title: "Casa" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: `/start@PariCassaBot g_${st.invite}` } });
+    expect(calls.some((c) => c.method === "deleteMessage" && c.params.chat_id === -100 && c.params.message_id === 77)).toBe(true);
+
+    const parts = [m, g, l, pietro].map((id) => ({ member: id, value: 1 }));
+    await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Cena", amount: 4000, payer: m, mode: "equal", parts, date: today() });
+    const text = String(calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!.params.text);
+    expect(text).toContain("👉 Devono a Marco: ");
+    expect(text).toContain("@giulia_r 10,00");
+    expect(text).toContain(`<a href="tg://user?id=3">Luca</a> 10,00`);
+    expect(text).toContain("Pietro 10,00");
+    expect(text).not.toContain("Marco 10,00");
   });
 });
 
