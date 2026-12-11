@@ -594,7 +594,11 @@ describe("supporters list", () => {
     expect(svg).not.toContain("Carla");
     expect(svg).not.toContain("Dario");
     expect(svg).toContain("e altri 2 sostenitori");
-    expect((await worker.fetch(new Request("https://pari.test/sostenitori"), env, ctx)).headers.get("content-type")).toContain("text/html");
+    const page = (path: string, al?: string) => worker.fetch(new Request(`https://pari.test${path}`, { headers: al ? { "accept-language": al } : {} }), env, ctx).then((r) => r.text());
+    expect(await page("/sostenitori")).toContain('<html lang="it">');
+    expect(await page("/supporters")).toContain("Pari supporters");
+    expect(await page("/sostenitori", "de-DE,de;q=0.9")).toContain("Unterstützer von Pari");
+    expect(await page("/supporters?lang=fr", "it-IT")).toContain("Les soutiens de Pari");
 
     // The choice can be changed from the app.
     const me = (await api<{ listing: string; starsGiven: number }>({ id: 21, name: "Anna" }, "PUT", "/me", { listing: "no" })).data;

@@ -11,7 +11,7 @@ import { confirm, haptic, openInvoice, openLink, openTelegramLink, requestWriteA
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
-  const { t, locale } = useI18n();
+  const { t, locale, lang: uiLang } = useI18n();
   const toast = useToast();
   const { me, setMe, groups, putGroup, refreshList, reset } = useStore();
   const st = id ? groups[id] : undefined;
@@ -341,7 +341,7 @@ export function Settings({ id }: { id?: string }) {
             </button>
           ))}
         </div>
-        <button class="link-btn" style={{ marginTop: "10px" }} onClick={() => openLink(`${location.origin}/sostenitori`)}>
+        <button class="link-btn" style={{ marginTop: "10px" }} onClick={() => openLink(`${location.origin}/supporters?lang=${uiLang}`)}>
           {t("seeSupporters")} →
         </button>
         </div>

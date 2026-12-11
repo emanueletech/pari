@@ -1,6 +1,7 @@
 // Public supporters list: an SVG card (embedded in the README, so it updates without commits)
 // and a small page. Only people who said yes are named; amounts are never shown.
 
+import { LANGS, type Lang } from "../../shared/types";
 import type { Tier } from "./service";
 
 const GREEN = "#1FA37A";
@@ -70,13 +71,64 @@ ${parts.join("\n")}
 </svg>`;
 }
 
-export function supportersPage(svg: string, botUsername: string): string {
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sostenitori di Pari</title><link rel="icon" href="/favicon.svg">
+const PAGE: Record<Lang, { title: string; text: string; open: string; source: string }> = {
+  it: {
+    title: "Sostenitori di Pari",
+    text: "Pari è gratis per tutti. Chi lo trova utile può offrire un caffè in Stelle di Telegram da <b>Impostazioni → Offri un caffè a Pari</b>, oppure attivare Pari Plus su una cassa. Compare qui solo chi lo ha scelto, e gli importi non vengono mai mostrati.",
+    open: "Apri",
+    source: "Codice sorgente",
+  },
+  en: {
+    title: "Pari supporters",
+    text: "Pari is free for everyone. If you find it useful, you can buy it a coffee in Telegram Stars from <b>Settings → Buy Pari a coffee</b>, or turn on Pari Plus for a kitty. Only people who chose to be listed appear here, and amounts are never shown.",
+    open: "Open",
+    source: "Source code",
+  },
+  es: {
+    title: "Mecenas de Pari",
+    text: "Pari es gratis para todos. Si te resulta útil, puedes invitarle a un café en Estrellas de Telegram desde <b>Ajustes → Invita un café a Pari</b>, o activar Pari Plus en un bote. Aquí solo aparece quien lo ha elegido, y los importes nunca se muestran.",
+    open: "Abrir",
+    source: "Código fuente",
+  },
+  pt: {
+    title: "Apoiadores do Pari",
+    text: "O Pari é grátis para todos. Se ele te ajuda, você pode pagar um café em Estrelas do Telegram em <b>Ajustes → Pague um café ao Pari</b>, ou ativar o Pari Plus numa vaquinha. Aqui só aparece quem escolheu aparecer, e os valores nunca são mostrados.",
+    open: "Abrir",
+    source: "Código-fonte",
+  },
+  de: {
+    title: "Unterstützer von Pari",
+    text: "Pari ist für alle kostenlos. Wenn es dir hilft, kannst du unter <b>Einstellungen → Spendier Pari einen Kaffee</b> einen Kaffee in Telegram Stars spendieren oder Pari Plus für eine Kasse aktivieren. Hier erscheint nur, wer das möchte, und Beträge werden nie gezeigt.",
+    open: "Öffnen",
+    source: "Quellcode",
+  },
+  fr: {
+    title: "Les soutiens de Pari",
+    text: "Pari est gratuit pour tous. S'il t'est utile, tu peux lui offrir un café en Étoiles Telegram depuis <b>Réglages → Offre un café à Pari</b>, ou activer Pari Plus sur une cagnotte. Seules les personnes qui l'ont choisi apparaissent ici, et les montants ne sont jamais affichés.",
+    open: "Ouvrir",
+    source: "Code source",
+  },
+};
+
+/** Language of the page: ?lang= first, then the browser's languages, then the address used. */
+export function pageLang(url: URL, acceptLanguage: string | null): Lang {
+  const asked = url.searchParams.get("lang");
+  if (asked && (LANGS as readonly string[]).includes(asked)) return asked as Lang;
+  for (const part of (acceptLanguage ?? "").split(",")) {
+    const code = part.trim().slice(0, 2).toLowerCase();
+    if ((LANGS as readonly string[]).includes(code)) return code as Lang;
+  }
+  return url.pathname === "/sostenitori" ? "it" : "en";
+}
+
+export function supportersPage(svg: string, botUsername: string, lang: Lang): string {
+  const p = PAGE[lang];
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${p.title}</title><link rel="icon" href="/favicon.svg">
 <style>body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#f2f4f3;color:#14211c;display:grid;place-items:center;min-height:100vh}
 main{max-width:760px;padding:24px}svg{width:100%;height:auto}p{line-height:1.5}a{color:#0d7a59;font-weight:600}</style></head>
-<body><main>${svg}
-<p>Pari è gratis per tutti. Chi lo trova utile può offrire un caffè in Stelle di Telegram da <b>Impostazioni → Offri un caffè a Pari</b>, oppure attivare Pari Plus su una cassa. Compare qui solo chi lo ha scelto, e gli importi non vengono mai mostrati.</p>
-<p><a href="https://t.me/${xml(botUsername)}">Apri @${xml(botUsername)}</a> · <a href="https://github.com/emanueletech/pari">Codice sorgente</a></p>
+<body><main><h1 style="position:absolute;left:-9999px">${p.title}</h1>${svg}
+<p>${p.text}</p>
+<p><a href="https://t.me/${xml(botUsername)}">${p.open} @${xml(botUsername)}</a> · <a href="https://github.com/emanueletech/pari">${p.source}</a></p>
 </main></body></html>`;
 }

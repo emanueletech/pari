@@ -6,7 +6,7 @@ import type { Env } from "./env";
 import { migrate } from "./schema";
 import { Service, today } from "./service";
 import { Bot, escapeHtml } from "./telegram";
-import { supportersPage, supportersSvg } from "./supporters";
+import { pageLang, supportersPage, supportersSvg } from "./supporters";
 import { TEXTS } from "./texts";
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -33,7 +33,10 @@ export default {
       if (path === "/supporters.svg") {
         return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS } });
       }
-      return new Response(supportersPage(svg, env.BOT_USERNAME), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", ...SECURITY_HEADERS } });
+      const lang = pageLang(url, req.headers.get("accept-language"));
+      return new Response(supportersPage(svg, env.BOT_USERNAME, lang), {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", vary: "accept-language", ...SECURITY_HEADERS },
+      });
     }
 
     if (path.startsWith("/api/") || path === "/tg/webhook" || path === "/setup" || path === "/health") {
