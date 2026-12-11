@@ -16,18 +16,24 @@ let env: Env;
 let svc: Service;
 let calls: { method: string; params: Record<string, unknown> }[];
 let bot: Bot;
+let fxCalls: string[];
 
 beforeEach(async () => {
   resetMigrationFlag();
   const db = createD1();
   await migrate(db);
   env = { DB: db, ASSETS: {} as Fetcher, BOT_TOKEN: TOKEN, APP_URL: "https://pari.test", BOT_USERNAME: "PariCassaBot" };
-  svc = new Service(db);
+  fxCalls = [];
+  // Exchange rates: 1 USD = 0.9 EUR, any day.
+  svc = new Service(db, async (url) => {
+    fxCalls.push(url);
+    return new Response(JSON.stringify({ rates: { EUR: 0.9 } }));
+  });
   calls = [];
   bot = new Bot(TOKEN, async (url, init) => {
     const method = url.split("/").pop()!;
     calls.push({ method, params: JSON.parse(String(init.body)) });
-    const result = method === "savePreparedInlineMessage" ? { id: "prep-1", expiration_date: 0 } : true;
+    const result = method === "savePreparedInlineMessage" ? { id: "prep-1", expiration_date: 0 } : method === "createInvoiceLink" ? "https://t.me/$invoice" : true;
     return new Response(JSON.stringify({ ok: true, result }));
   });
 });
@@ -388,6 +394,114 @@ describe("group people and payments", () => {
     expect((await api(stranger, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(403);
     expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(200);
     expect((await api(giulia, "POST", `/groups/${gid}/payments/${pay2.id}/cancel`)).status).toBe(404);
+  });
+});
+
+describe("Pari Plus and Stars", () => {
+  const pay = (from: Who, payload: string, total: number, extra: Record<string, unknown> = {}) =>
+    handleUpdate(env, bot, svc, {
+      message: {
+        message_id: 1,
+        chat: { id: from.id, type: "private" },
+        from: { id: from.id, first_name: from.name, language_code: "it" },
+        successful_payment: { currency: "XTR", total_amount: total, invoice_payload: payload, telegram_payment_charge_id: `ch-${Math.random()}`, ...extra },
+      },
+    });
+  const preCheckout = async (from: Who, payload: string, total: number) => {
+    await handleUpdate(env, bot, svc, { pre_checkout_query: { id: "q1", from: { id: from.id, language_code: "it" }, currency: "XTR", total_amount: total, invoice_payload: payload } });
+    return calls.filter((c) => c.method === "answerPreCheckoutQuery").at(-1)!.params;
+  };
+
+  it("sells Plus per kitty: invoice, check, activation, renewal", async () => {
+    const gid = await setupGroup();
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.plus.active).toBe(false);
+    const [m] = st.members.map((x) => x.id);
+
+    // Plus features are locked until someone pays.
+    expect((await api(marco, "POST", `/groups/${gid}/labels`, { emoji: "🍕", name: "Pizza" })).status).toBe(402);
+    expect((await api(marco, "POST", `/groups/${gid}/expenses`, { title: "Taxi NY", amount: 2000, payer: m, mode: "equal", parts: [{ member: m, value: 1 }], date: today(), currency: "USD" })).status).toBe(402);
+    expect((await api(marco, "POST", `/groups/${gid}/receipt`, { image: "data:image/jpeg;base64,AAAA" })).status).toBe(402);
+
+    const inv = await api<{ url: string }>(marco, "POST", `/groups/${gid}/plus`, { plan: "month" });
+    expect(inv.data.url).toBe("https://t.me/$invoice");
+    const params = calls.find((c) => c.method === "createInvoiceLink")!.params;
+    expect(params).toMatchObject({ currency: "XTR", payload: `plus:${gid}:month:1`, subscription_period: 2592000 });
+    expect((params.prices as { amount: number }[])[0].amount).toBe(100);
+
+    // Telegram checks before charging: right user, right price, member of the kitty.
+    expect((await preCheckout(marco, `plus:${gid}:month:1`, 100)).ok).toBe(true);
+    expect((await preCheckout(marco, `plus:${gid}:month:1`, 1)).ok).toBe(false);
+    expect((await preCheckout(stranger, `plus:${gid}:month:9`, 100)).ok).toBe(false);
+
+    const in30 = Math.floor(Date.now() / 1000) + 30 * 86400;
+    await pay(marco, `plus:${gid}:month:1`, 100, { subscription_expiration_date: in30, is_recurring: true, is_first_recurring: true });
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.plus.active).toBe(true);
+    expect(st.plus.forever).toBe(false);
+    expect(calls.some((c) => c.method === "sendMessage" && String(c.params.text).includes("Pari Plus è attivo"))).toBe(true);
+
+    // A renewal moves the end date on, quietly.
+    const sent = calls.length;
+    await pay(marco, `plus:${gid}:month:1`, 100, { subscription_expiration_date: in30 + 30 * 86400, is_recurring: true });
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(new Date(st.plus.until!).getTime()).toBeGreaterThan(Date.now() + 50 * 86400000);
+    expect(calls.slice(sent).some((c) => c.method === "sendMessage")).toBe(false);
+
+    // Forever wins, and can't be bought twice.
+    await pay(marco, `plus:${gid}:forever:1`, 300);
+    st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.plus.forever).toBe(true);
+    expect((await preCheckout(marco, `plus:${gid}:forever:1`, 300)).ok).toBe(false);
+    expect((await api(marco, "POST", `/groups/${gid}/plus`, { plan: "month" })).status).toBe(409);
+  });
+
+  it("takes tips and gives the supporter badge", async () => {
+    const gid = await setupGroup();
+    expect((await api(marco, "POST", "/tip", { stars: 7 })).status).toBe(400);
+    expect((await api<{ url: string }>(marco, "POST", "/tip", { stars: 100 })).data.url).toBe("https://t.me/$invoice");
+    expect((await preCheckout(marco, "tip:1", 100)).ok).toBe(true);
+    await pay(marco, "tip:1", 100);
+    expect((await api<Bootstrap>(marco, "GET", "/bootstrap")).data.me.supporter).toBe(true);
+    const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.members.find((x) => x.isMe)?.supporter).toBe(true);
+  });
+
+  it("with Plus: own labels, other currencies and receipt photos", async () => {
+    const gid = await setupGroup();
+    await pay(marco, `plus:${gid}:forever:1`, 300);
+    let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const [m, g] = st.members.map((x) => x.id);
+
+    expect((await api(marco, "POST", `/groups/${gid}/labels`, { emoji: "pizza", name: "Pizza" })).status).toBe(400);
+    st = (await api<GroupState>(marco, "POST", `/groups/${gid}/labels`, { emoji: "🍕", name: "Pizza del venerdì" })).data;
+    const label = st.labels[0];
+    expect(label).toMatchObject({ emoji: "🍕", name: "Pizza del venerdì" });
+
+    // 20 USD at 0.9 = 18 EUR, split in two; the label is the kitty's own.
+    const parts = [m, g].map((id) => ({ member: id, value: 1 }));
+    st = (await api<GroupState>(marco, "POST", `/groups/${gid}/expenses`, { title: "Pizza NY", amount: 2000, payer: m, mode: "equal", parts, date: "2026-11-20", currency: "USD", category: label.id })).data;
+    const e = st.expenses[0];
+    expect(e.amount).toBe(1800);
+    expect(e.orig).toEqual({ amount: 2000, currency: "USD", rate: 0.9 });
+    expect(e.category).toBe(label.id);
+    expect(fxCalls[0]).toContain("2026-11-20?from=USD&to=EUR");
+    // Past days are cached.
+    await api(marco, "GET", "/fx?from=USD&to=EUR&date=2026-11-20");
+    expect(fxCalls).toHaveLength(1);
+    expect((await api(marco, "POST", `/groups/${gid}/expenses`, { title: "X", amount: 100, payer: m, mode: "exact", parts: [{ member: m, value: 100 }], date: today(), currency: "USD" })).status).toBe(400);
+
+    // Deleting a label clears it from expenses.
+    st = (await api<GroupState>(marco, "DELETE", `/groups/${gid}/labels/${label.id}`)).data;
+    expect(st.labels).toHaveLength(0);
+    expect(st.expenses[0].category).toBeNull();
+
+    // Receipt photo read by the AI.
+    env.AI = { run: async () => ({ answer: 'Sure: {"merchant": "Conad Superstore", "total": "45,20", "currency": "eur", "date": "2026-12-09"}' }) } as unknown as Ai;
+    const r = await api<{ title: string; amount: number; currency: string; date: string; category: string }>(marco, "POST", `/groups/${gid}/receipt`, { image: "data:image/jpeg;base64,AAAA" });
+    expect(r.data).toEqual({ title: "Conad Superstore", amount: 4520, currency: "EUR", date: "2026-12-09", category: "grocery" });
+    env.AI = { run: async () => ({ answer: "I can't read this" }) } as unknown as Ai;
+    expect((await api(marco, "POST", `/groups/${gid}/receipt`, { image: "data:image/jpeg;base64,AAAA" })).status).toBe(422);
   });
 });
 

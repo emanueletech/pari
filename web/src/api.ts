@@ -44,4 +44,11 @@ export const api = {
   remind: (id: string, member: string) => call<{ sent: boolean; reason: string | null }>("POST", `/groups/${id}/remind`, { member }),
   share: (id: string, b: { kind: string; member?: string; expense?: string; lang?: string }) => call<{ id: string }>("POST", `/groups/${id}/share`, b),
   activity: (id: string) => call<Activity[]>("GET", `/groups/${id}/activity`),
+  plusInvoice: (id: string, plan: "month" | "forever") => call<{ url: string }>("POST", `/groups/${id}/plus`, { plan }),
+  tipInvoice: (stars: number) => call<{ url: string }>("POST", "/tip", { stars }),
+  addLabel: (id: string, emoji: string, name: string) => call<GroupState>("POST", `/groups/${id}/labels`, { emoji, name }),
+  deleteLabel: (id: string, lid: string) => call<GroupState>("DELETE", `/groups/${id}/labels/${lid}`),
+  receipt: (id: string, image: string) =>
+    call<{ title: string | null; amount: number | null; currency: string | null; date: string | null; category: string | null }>("POST", `/groups/${id}/receipt`, { image }),
+  fx: (from: string, to: string, date: string) => call<{ rate: number }>("GET", `/fx?from=${from}&to=${to}&date=${date}`),
 };

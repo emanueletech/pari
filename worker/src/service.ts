@@ -15,6 +15,7 @@ import type {
 } from "../../shared/types";
 import { pickLang } from "../../shared/types";
 import { isCategory } from "../../shared/categories";
+import { FX_CURRENCIES, MAX_LABELS, PLUS_FOREVER, PLUS_PRICES, RECEIPTS_PER_DAY, TIP_AMOUNTS, type PlusPlan } from "../../shared/plus";
 import { randomId, type InitData, type TgUser } from "./auth";
 
 export class HttpError extends Error {
@@ -63,7 +64,11 @@ function isDate(s: unknown): s is string {
 }
 
 export class Service {
-  constructor(private db: D1Database) {}
+  constructor(
+    private db: D1Database,
+    /** Network access for exchange rates (tests pass a fake). */
+    private fetcher: (url: string) => Promise<Response> = (url) => fetch(url),
+  ) {}
 
   // ---------- users ----------
 
@@ -97,6 +102,7 @@ export class Service {
       revolut: (r.revolut as string) ?? null,
       iban: (r.iban as string) ?? null,
       canDm: r.can_dm === 1,
+      supporter: r.supporter === 1,
     };
   }
 
@@ -422,7 +428,7 @@ export class Service {
 
   // ---------- expenses ----------
 
-  private async validateExpense(groupId: string, body: Record<string, unknown>): Promise<{ input: ExpenseInput; shares: Share[] }> {
+  private async validateExpense(groupId: string, body: Record<string, unknown>): Promise<{ input: ExpenseInput; shares: Share[]; orig: { amount: number; currency: string; rate: number } | null }> {
     const title = cleanText(body.title, MAX_TITLE);
     const amount = body.amount;
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount <= 0 || amount > MAX_AMOUNT) throw new HttpError(400, "amount");
@@ -439,15 +445,29 @@ export class Service {
       if (!ids.has(String(p.member)) || typeof p.value !== "number") throw new HttpError(400, "parts");
       return { member: String(p.member), value: p.value };
     });
+    // Paid in another currency (Plus): keep what was paid, split the converted amount.
+    const g = await this.groupRow(groupId);
+    let total = amount;
+    let orig: { amount: number; currency: string; rate: number } | null = null;
+    if (typeof body.currency === "string" && body.currency !== g.currency) {
+      if (!(FX_CURRENCIES as readonly string[]).includes(body.currency)) throw new HttpError(400, "currency");
+      if (!plusOf(g).active) throw new HttpError(402, "plus");
+      if (mode === "exact") throw new HttpError(400, "exact_fx");
+      if (body.recurring === true) throw new HttpError(400, "recurring_fx");
+      const rate = await this.fxRate(date, body.currency, g.currency as string);
+      total = Math.round(amount * rate);
+      if (total <= 0 || total > MAX_AMOUNT) throw new HttpError(400, "amount");
+      orig = { amount, currency: body.currency, rate };
+    }
     let shares: Share[];
     try {
-      shares = splitAmount(amount, mode, parts);
+      shares = splitAmount(total, mode, parts);
     } catch (e) {
       throw new HttpError(400, `split_${(e as Error).message}`);
     }
     const category = body.category == null || body.category === "" ? null : body.category;
-    if (category !== null && !isCategory(category)) throw new HttpError(400, "category");
-    return { input: { title, amount, payer, mode, parts, date, recurring: body.recurring === true, category }, shares };
+    if (category !== null && !isCategory(category) && !(await this.hasLabel(groupId, category))) throw new HttpError(400, "category");
+    return { input: { title, amount: total, payer, mode, parts, date, recurring: body.recurring === true, category: category as string | null }, shares, orig };
   }
 
   private shareStatements(expenseId: string, input: ExpenseInput, shares: Share[]) {
@@ -459,7 +479,7 @@ export class Service {
 
   async addExpense(groupId: string, userId: number, body: Record<string, unknown>): Promise<{ id: string; people: number }> {
     await this.requireMember(groupId, userId);
-    const { input, shares } = await this.validateExpense(groupId, body);
+    const { input, shares, orig } = await this.validateExpense(groupId, body);
     const id = randomId();
     let recurringId: string | null = null;
     const stmts = [];
@@ -474,8 +494,8 @@ export class Service {
     }
     stmts.push(
       this.db
-        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(id, groupId, input.title, input.amount, input.payer, input.mode, input.date, recurringId, userId, input.category ?? null),
+        .prepare(`INSERT INTO expenses (id, group_id, title, amount, payer, mode, date, recurring_id, created_by, category, orig_amount, orig_currency, fx_rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, groupId, input.title, input.amount, input.payer, input.mode, input.date, recurringId, userId, input.category ?? null, orig?.amount ?? null, orig?.currency ?? null, orig?.rate ?? null),
       ...this.shareStatements(id, input, shares),
     );
     await this.db.batch(stmts);
@@ -487,9 +507,11 @@ export class Service {
     await this.requireMember(groupId, userId);
     const old = await this.db.prepare(`SELECT title, amount FROM expenses WHERE id = ? AND group_id = ? AND deleted_at IS NULL`).bind(expenseId, groupId).first<{ title: string; amount: number }>();
     if (!old) throw new HttpError(404, "expense");
-    const { input, shares } = await this.validateExpense(groupId, body);
+    const { input, shares, orig } = await this.validateExpense(groupId, body);
     await this.db.batch([
-      this.db.prepare(`UPDATE expenses SET title = ?, amount = ?, payer = ?, mode = ?, date = ?, category = ? WHERE id = ?`).bind(input.title, input.amount, input.payer, input.mode, input.date, input.category ?? null, expenseId),
+      this.db
+        .prepare(`UPDATE expenses SET title = ?, amount = ?, payer = ?, mode = ?, date = ?, category = ?, orig_amount = ?, orig_currency = ?, fx_rate = ? WHERE id = ?`)
+        .bind(input.title, input.amount, input.payer, input.mode, input.date, input.category ?? null, orig?.amount ?? null, orig?.currency ?? null, orig?.rate ?? null, expenseId),
       this.db.prepare(`DELETE FROM shares WHERE expense_id = ?`).bind(expenseId),
       ...this.shareStatements(expenseId, input, shares),
     ]);
@@ -585,6 +607,7 @@ export class Service {
       createdBy: (r.created_by as number) ?? null,
       deleted: !!r.deleted_at,
       category: (r.category as string) ?? null,
+      orig: r.orig_currency ? { amount: r.orig_amount as number, currency: r.orig_currency as string, rate: r.fx_rate as number } : null,
     }));
   }
 
@@ -619,13 +642,119 @@ export class Service {
     return { from: p.from_member as string, to: p.to_member as string, amount: p.amount as number };
   }
 
+  // ---------- Pari Plus, Stars and tips ----------
+
+  async isPlus(groupId: string): Promise<boolean> {
+    return plusOf(await this.groupRow(groupId)).active;
+  }
+
+  /** What an invoice payload stands for, checked again before Telegram takes the Stars. */
+  async checkPayload(payload: string, userId: number, total: number): Promise<{ ok: true } | { ok: false; reason: string }> {
+    const p = parsePayload(payload);
+    if (!p || p.userId !== userId) return { ok: false, reason: "payload" };
+    if (p.kind === "tip") return (TIP_AMOUNTS as readonly number[]).includes(total) ? { ok: true } : { ok: false, reason: "amount" };
+    if (total !== PLUS_PRICES[p.plan]) return { ok: false, reason: "amount" };
+    const g = await this.db.prepare(`SELECT * FROM groups WHERE id = ?`).bind(p.groupId).first<Record<string, unknown>>();
+    if (!g) return { ok: false, reason: "group" };
+    if (!(await this.myMemberId(p.groupId, userId))) return { ok: false, reason: "member" };
+    if (plusOf(g).forever) return { ok: false, reason: "already" };
+    return { ok: true };
+  }
+
+  /** Records a successful Stars payment once (renewals arrive as new payments). */
+  async recordStars(pay: { charge: string; userId: number; payload: string; total: number; expires?: number; recurring?: boolean }) {
+    const p = parsePayload(pay.payload);
+    if (!p) return null;
+    const dup = await this.db
+      .prepare(`INSERT OR IGNORE INTO star_payments (charge_id, user_id, group_id, kind, amount, payload) VALUES (?, ?, ?, ?, ?, ?)`)
+      .bind(pay.charge, pay.userId, p.kind === "plus" ? p.groupId : null, p.kind === "plus" ? `plus_${p.plan}` : "tip", pay.total, pay.payload)
+      .run();
+    if (!dup.meta.changes) return null;
+    if (p.kind === "tip") {
+      await this.db.prepare(`UPDATE users SET supporter = 1 WHERE id = ?`).bind(pay.userId).run();
+      return { kind: "tip" as const };
+    }
+    const g = await this.db.prepare(`SELECT * FROM groups WHERE id = ?`).bind(p.groupId).first<Record<string, unknown>>();
+    if (!g) return null;
+    const before = plusOf(g);
+    let until: string;
+    if (p.plan === "forever") until = PLUS_FOREVER;
+    else {
+      const paidUntil = pay.expires ? new Date(pay.expires * 1000) : new Date(Date.now() + 30 * 86400000);
+      until = before.forever ? PLUS_FOREVER : [paidUntil.toISOString(), (g.plus_until as string) ?? ""].sort().at(-1)!;
+    }
+    await this.db.prepare(`UPDATE groups SET plus_until = ?, plus_by = ? WHERE id = ?`).bind(until, pay.userId, p.groupId).run();
+    if (!pay.recurring) await this.log(p.groupId, pay.userId, "plus_activated", { plan: p.plan });
+    return { kind: "plus" as const, groupId: p.groupId, plan: p.plan, until, renewal: !!pay.recurring && before.active };
+  }
+
+  // ---------- the kitty's own labels (Plus) ----------
+
+  async labels(groupId: string) {
+    const rows = await this.db.prepare(`SELECT id, emoji, name FROM group_labels WHERE group_id = ? ORDER BY created_at`).bind(groupId).all<{ id: string; emoji: string; name: string }>();
+    return rows.results;
+  }
+
+  private async hasLabel(groupId: string, id: unknown): Promise<boolean> {
+    if (typeof id !== "string" || !id.startsWith("c_")) return false;
+    return !!(await this.db.prepare(`SELECT 1 FROM group_labels WHERE id = ? AND group_id = ?`).bind(id, groupId).first());
+  }
+
+  async addLabel(groupId: string, userId: number, body: Record<string, unknown>) {
+    await this.requireMember(groupId, userId);
+    if (!(await this.isPlus(groupId))) throw new HttpError(402, "plus");
+    const emoji = typeof body.emoji === "string" ? body.emoji.trim() : "";
+    const graphemes = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(emoji)];
+    if (graphemes.length !== 1 || !/\p{Extended_Pictographic}/u.test(emoji)) throw new HttpError(400, "emoji");
+    const name = cleanText(body.name, 24);
+    const count = await this.db.prepare(`SELECT COUNT(*) AS n FROM group_labels WHERE group_id = ?`).bind(groupId).first<{ n: number }>();
+    if ((count?.n ?? 0) >= MAX_LABELS) throw new HttpError(400, "labels_full");
+    const id = `c_${randomId(6)}`;
+    await this.db.prepare(`INSERT INTO group_labels (id, group_id, emoji, name) VALUES (?, ?, ?, ?)`).bind(id, groupId, emoji, name).run();
+    return id;
+  }
+
+  async deleteLabel(groupId: string, userId: number, labelId: string) {
+    await this.requireMember(groupId, userId);
+    await this.db.batch([
+      this.db.prepare(`DELETE FROM group_labels WHERE id = ? AND group_id = ?`).bind(labelId, groupId),
+      this.db.prepare(`UPDATE expenses SET category = NULL WHERE group_id = ? AND category = ?`).bind(groupId, labelId),
+      this.db.prepare(`UPDATE recurring SET category = NULL WHERE group_id = ? AND category = ?`).bind(groupId, labelId),
+    ]);
+  }
+
+  // ---------- exchange rates (ECB, via frankfurter.app) ----------
+
+  async fxRate(date: string, base: string, quote: string): Promise<number> {
+    if (base === quote) return 1;
+    const day = date > today() ? today() : date;
+    const cached = await this.db.prepare(`SELECT rate FROM fx_rates WHERE day = ? AND base = ? AND quote = ?`).bind(day, base, quote).first<{ rate: number }>();
+    if (cached) return cached.rate;
+    const res = await this.fetcher(`https://api.frankfurter.app/${day === today() ? "latest" : day}?from=${base}&to=${quote}`).catch(() => null);
+    const rate = res?.ok ? ((await res.json()) as { rates?: Record<string, number> }).rates?.[quote] : undefined;
+    if (!rate || !(rate > 0)) throw new HttpError(502, "fx");
+    // Today's rate can still move: only past days are cached.
+    if (day !== today()) await this.db.prepare(`INSERT OR REPLACE INTO fx_rates (day, base, quote, rate) VALUES (?, ?, ?, ?)`).bind(day, base, quote, rate).run();
+    return rate;
+  }
+
+  /** Counts a receipt read; false once the kitty's daily allowance is used. */
+  async takeReceipt(groupId: string): Promise<boolean> {
+    const day = today();
+    const row = await this.db
+      .prepare(`INSERT INTO usage (group_id, day, kind, n) VALUES (?, ?, 'receipt', 1) ON CONFLICT(group_id, day, kind) DO UPDATE SET n = n + 1 RETURNING n`)
+      .bind(groupId, day)
+      .first<{ n: number }>();
+    return (row?.n ?? 1) <= RECEIPTS_PER_DAY;
+  }
+
   async groupState(groupId: string, userId: number): Promise<GroupState> {
     const g = await this.groupRow(groupId);
     const myMemberId = await this.myMemberId(groupId, userId);
     const memberRows = (
       await this.db
         .prepare(
-          `SELECT m.id, m.name, m.user_id, u.photo_url, u.paypal, u.revolut, u.iban, u.can_dm
+          `SELECT m.id, m.name, m.user_id, u.photo_url, u.paypal, u.revolut, u.iban, u.can_dm, u.supporter
            FROM members m LEFT JOIN users u ON u.id = m.user_id
            WHERE m.group_id = ? ORDER BY m.created_at, m.rowid`,
         )
@@ -644,6 +773,7 @@ export class Service {
       revolut: visible ? ((r.revolut as string) ?? null) : null,
       iban: visible ? ((r.iban as string) ?? null) : null,
       canDm: r.can_dm === 1,
+      supporter: r.supporter === 1,
     }));
     if (!visible) {
       // Not a member yet: only what is needed to pick "who am I".
@@ -655,6 +785,8 @@ export class Service {
         boundToChat: !!g.chat_instance,
         chat: null,
         isOwner: false,
+        plus: { active: false, until: null, forever: false },
+        labels: [],
         members,
         myMemberId: null,
         expenses: [],
@@ -696,6 +828,8 @@ export class Service {
       boundToChat: !!g.chat_instance,
       chat: g.tg_chat_id ? { title: (g.tg_chat_title as string) ?? null, notify: g.notify === 1 } : null,
       isOwner: g.created_by === userId,
+      plus: plusOf(g),
+      labels: await this.labels(groupId),
       members,
       myMemberId,
       expenses: all.filter((e) => !e.deleted || all.indexOf(e) < 500),
@@ -793,4 +927,22 @@ export class Service {
     await this.log(groupId, null, "recurring_run", { expense: id, title: r.title, amount: r.amount });
     return { groupId, expenseId: id, shares, createdBy: (r.created_by as number) ?? null };
   }
+}
+
+// ---------- Plus helpers ----------
+
+function plusOf(g: Record<string, unknown>): GroupState["plus"] {
+  const until = (g.plus_until as string) ?? null;
+  const forever = until === PLUS_FOREVER;
+  return { active: !!until && until > new Date().toISOString(), until: forever ? null : until, forever };
+}
+
+type Payload = { kind: "plus"; groupId: string; plan: PlusPlan; userId: number } | { kind: "tip"; userId: number };
+
+/** Invoice payloads: "plus:<group>:<month|forever>:<user>" or "tip:<user>". */
+export function parsePayload(payload: string): Payload | null {
+  const p = payload.split(":");
+  if (p[0] === "plus" && p.length === 4 && (p[2] === "month" || p[2] === "forever") && /^\d+$/.test(p[3])) return { kind: "plus", groupId: p[1], plan: p[2], userId: Number(p[3]) };
+  if (p[0] === "tip" && p.length === 2 && /^\d+$/.test(p[1])) return { kind: "tip", userId: Number(p[1]) };
+  return null;
 }

@@ -1,9 +1,11 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CATEGORIES, guessCategory } from "../../../shared/categories";
+import { FX_CURRENCIES } from "../../../shared/plus";
 import { parseAmount, splitAmount, type SplitMode } from "../../../shared/money";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { inputAmount, money, todayIso } from "../format";
 import { useI18n, type Key } from "../i18n";
+import { labelName } from "../labels";
 import { useStore } from "../store";
 import { confirm, haptic } from "../tg";
 import { Avatar, MainAction, Section, Switch, useToast } from "../ui";
@@ -11,12 +13,16 @@ import { Avatar, MainAction, Section, Switch, useToast } from "../ui";
 export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string }) {
   const { t, locale } = useI18n();
   const toast = useToast();
-  const { groups, putGroup, pop, setLastAdded } = useStore();
+  const { groups, putGroup, pop, push, setLastAdded } = useStore();
   const st = groups[id];
   const editing = expenseId ? st?.expenses.find((e) => e.id === expenseId) : undefined;
   const mine = st?.myMemberId ?? "";
 
-  const [amountText, setAmountText] = useState(editing ? inputAmount(editing.amount, locale) : "");
+  const [amountText, setAmountText] = useState(editing ? inputAmount(editing.orig?.amount ?? editing.amount, locale) : "");
+  // Currency the amount is typed in (Plus: other currencies, converted at the day's rate).
+  const [cur, setCur] = useState(editing?.orig?.currency ?? st.currency);
+  const foreign = cur !== st.currency;
+  const [rate, setRate] = useState<number | null>(editing?.orig?.rate ?? null);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [payer, setPayer] = useState(editing?.payer ?? mine);
   const [mode, setMode] = useState<SplitMode>(editing?.mode ?? "equal");
@@ -54,7 +60,94 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
   const [busy, setBusy] = useState(false);
 
   const fmt = (c: number) => money(c, st.currency, locale);
-  const amount = parseAmount(amountText);
+  const typed = parseAmount(amountText);
+  /** The amount in the kitty's currency, which is what gets split. */
+  const amount = typed && foreign ? (rate ? Math.round(typed * rate) : null) : typed;
+
+  useEffect(() => {
+    if (!foreign) return setRate(null);
+    let alive = true;
+    api
+      .fx(cur, st.currency, date)
+      .then((r) => alive && setRate(r.rate))
+      .catch(() => alive && (setRate(null), toast(t("fxError"))));
+    return () => {
+      alive = false;
+    };
+  }, [cur, date]);
+
+  /** Plus features ask before leading to the page where Plus is bought. */
+  const needPlus = async (feature: Key) => {
+    if (st.plus.active) return false;
+    if (await confirm(t("plusUpsell", { feature: t(feature) }))) push({ name: "settings", id });
+    return true;
+  };
+
+  const pickCurrency = async (c: string) => {
+    if (c !== st.currency && (await needPlus("featFx"))) return;
+    haptic.select();
+    setCur(c);
+    if (c !== st.currency) {
+      setRecurring(false);
+      if (mode === "exact") setMode("equal");
+    }
+  };
+
+  // Receipt photo (Plus): shrink it on the phone, let the server read it, fill the form.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const startScan = async () => {
+    if (await needPlus("featReceipt")) return;
+    fileRef.current?.click();
+  };
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setScanning(true);
+    toast(t("scanning"));
+    try {
+      const r = await api.receipt(id, await shrinkImage(file));
+      if (r.amount) setAmountText(inputAmount(r.amount, locale));
+      if (r.currency && FX_CURRENCIES.includes(r.currency as never)) setCur(r.currency);
+      if (r.title && !title.trim()) setTitle(r.title);
+      if (r.date) setDate(r.date);
+      if (r.category && !categoryPicked) setCategory(r.category);
+      haptic.success();
+      toast(t("scanDone"));
+    } catch (e) {
+      haptic.error();
+      toast(e instanceof ApiError && e.code === "receipts_today" ? t("scanLimit") : t("scanFailed"));
+    } finally {
+      setScanning(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  // The kitty's own labels (Plus).
+  const [labelForm, setLabelForm] = useState(false);
+  const [newEmoji, setNewEmoji] = useState("");
+  const [newName, setNewName] = useState("");
+  const openLabelForm = async () => {
+    if (await needPlus("featLabels")) return;
+    setLabelForm((x) => !x);
+  };
+  const saveLabel = async () => {
+    try {
+      const next = await api.addLabel(id, newEmoji.trim(), newName.trim());
+      putGroup(next);
+      const created = next.labels.at(-1);
+      if (created) {
+        setCategory(created.id);
+        setCategoryPicked(true);
+      }
+      setNewEmoji("");
+      setNewName("");
+      setLabelForm(false);
+      haptic.success();
+    } catch {
+      haptic.error();
+      toast(t("labelError"));
+    }
+  };
 
   const parts = useMemo(() => {
     if (mode === "exact") return st.members.map((m) => ({ member: m.id, value: parseAmount(exacts[m.id] || "") ?? 0 })).filter((p) => p.value > 0);
@@ -80,7 +173,8 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
     if (parts.length === 0) return (setErr(t("errParts")), haptic.error());
     if (mode === "exact" && exactDiff !== 0) return (setErr(t("errExact")), haptic.error());
     setBusy(true);
-    const body = { title: title.trim(), amount, payer, mode, parts, date, recurring: !editing && recurring, category };
+    if (foreign && mode === "exact") return (setErr(t("fxNoExact")), haptic.error());
+    const body = { title: title.trim(), amount: foreign ? typed : amount, payer, mode, parts, date, recurring: !editing && !foreign && recurring, category, currency: cur };
     try {
       if (editing) putGroup(await api.updateExpense(id, editing.id, body));
       else {
@@ -115,7 +209,12 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
       <div class="cols">
       <div class="col-a">
       <div class="section">
-        <div class="amount-input">
+        <div class="amount-input" style={{ position: "relative" }}>
+          <button class="scan-btn" onClick={startScan} disabled={scanning} aria-label={t("scanReceipt")}>
+            📷 {t("scanReceipt")}
+            {!st.plus.active && <span class="lock">✨</span>}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.currentTarget.files?.[0])} />
           <input
             inputMode="decimal"
             placeholder={t("amountPh")}
@@ -124,7 +223,19 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
             onInput={(e) => (setAmountText(e.currentTarget.value), setErr(null))}
             aria-label={t("amountPh")}
           />
-          <div class="cur">{st.currency}</div>
+          <div class="cur-wrap">
+            <select class="cur-select" value={cur} aria-label={t("currency")} onChange={(e) => pickCurrency(e.currentTarget.value)}>
+              {[st.currency, ...FX_CURRENCIES.filter((c) => c !== st.currency)].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <span aria-hidden="true">▾</span>
+          </div>
+          {foreign && typed && rate && (
+            <div class="fx-note">{t("fxApprox", { amount: fmt(Math.round(typed * rate)), date: new Date(date).toLocaleDateString(locale, { day: "numeric", month: "short" }) })}</div>
+          )}
         </div>
         <div class="title-input">
           <input value={title} maxLength={80} placeholder={t("whatForPh")} aria-label={t("whatFor")} onInput={(e) => onTitle(e.currentTarget.value)} />
@@ -143,8 +254,25 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
             {c.emoji}
           </button>
         ))}
+        {st.labels.map((l) => (
+          <button key={l.id} class={`cat ${category === l.id ? "on" : ""}`} role="radio" aria-checked={category === l.id} aria-label={l.name} title={l.name} onClick={() => pickCategory(l.id)}>
+            {l.emoji}
+          </button>
+        ))}
+        <button class="cat add" aria-label={t("newLabel")} title={t("newLabel")} onClick={openLabelForm}>
+          ＋
+        </button>
       </div>
-      {category && <div class="cat-name">{t(`cat_${category}` as Key)}</div>}
+      {labelForm && (
+        <div class="label-form">
+          <input class="emo" value={newEmoji} placeholder="🙂" maxLength={8} aria-label="Emoji" onInput={(e) => setNewEmoji(e.currentTarget.value)} />
+          <input class="nm" value={newName} maxLength={24} placeholder={t("labelNamePh")} aria-label={t("labelNamePh")} onInput={(e) => setNewName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && saveLabel()} />
+          <button class="btn tint sm" onClick={saveLabel}>
+            {t("addLabel")}
+          </button>
+        </div>
+      )}
+      {category && <div class="cat-name">{labelName(st, category, t)}</div>}
       </div>
       {err && <div class="err">{err}</div>}
 
@@ -171,7 +299,14 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
       <div class="section">
         <div class="seg" role="tablist">
           {(["equal", "shares", "exact"] as SplitMode[]).map((m) => (
-            <button key={m} class={mode === m ? "on" : ""} role="tab" aria-selected={mode === m} onClick={() => (haptic.select(), setMode(m), setErr(null))}>
+            <button
+              key={m}
+              class={mode === m ? "on" : ""}
+              role="tab"
+              aria-selected={mode === m}
+              disabled={foreign && m === "exact"}
+              onClick={() => (haptic.select(), setMode(m), setErr(null))}
+            >
               {t(m)}
             </button>
           ))}
@@ -215,7 +350,7 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
         )}
       </div>
 
-      {!editing && (
+      {!editing && !foreign && (
         <Section>
           <div class="row plain">
             <div class="grow">
@@ -239,4 +374,25 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
       <MainAction text={editing ? t("saveButton") : t("addButton")} onClick={submit} loading={busy} />
     </div>
   );
+}
+
+/** Shrinks a photo to at most 1400px and JPEG, so it travels fast and fits the server limit. */
+async function shrinkImage(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.82);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

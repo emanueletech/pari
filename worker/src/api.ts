@@ -1,6 +1,8 @@
 // HTTP API for the Mini App. Every request carries Telegram initData in the Authorization header.
 import { pickLang, type GroupState } from "../../shared/types";
 import { categoryEmoji } from "../../shared/categories";
+import { FX_CURRENCIES, PLUS_PERIOD_SECONDS, PLUS_PRICES, TIP_AMOUNTS } from "../../shared/plus";
+import { readReceipt } from "./receipt";
 import { validateInitData, type InitData } from "./auth";
 import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
@@ -54,6 +56,25 @@ async function route(method: string, path: string, init: InitData, body: Record<
     return json(b);
   }
   if (method === "PUT" && path === "/me") return json(await svc.updateMe(uid, body));
+  if (method === "GET" && path.startsWith("/fx")) {
+    const q = new URL(`https://x${path}`).searchParams;
+    const from = q.get("from") ?? "", to = q.get("to") ?? "", date = q.get("date") ?? "";
+    if (!(FX_CURRENCIES as readonly string[]).includes(from) || !(FX_CURRENCIES as readonly string[]).includes(to)) throw new HttpError(400, "currency");
+    return json({ rate: await svc.fxRate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10), from, to) });
+  }
+  if (method === "POST" && path === "/tip") {
+    const stars = Number(body.stars);
+    if (!(TIP_AMOUNTS as readonly number[]).includes(stars)) throw new HttpError(400, "amount");
+    const t = TEXTS[(await svc.getMe(uid)).lang];
+    const url = await bot.call<string>("createInvoiceLink", {
+      title: t.tipTitle,
+      description: t.tipDesc,
+      payload: `tip:${uid}`,
+      currency: "XTR",
+      prices: [{ label: t.tipTitle, amount: stars }],
+    });
+    return json({ url });
+  }
   if (method === "POST" && path === "/me/dm") {
     await svc.setCanDm(uid, body.allowed === true);
     return json({ ok: true });
@@ -76,6 +97,40 @@ async function route(method: string, path: string, init: InitData, body: Record<
     const { name } = await svc.deleteGroup(gid, uid);
     if (target) await bot.tryMessage(target.chatId, TEXTS[target.lang].noticeKittyDeleted(me(st), escapeHtml(name))).catch(() => false);
     return json({ ok: true });
+  }
+  if (method === "POST" && sub === "plus") {
+    const plan = body.plan === "forever" ? "forever" : body.plan === "month" ? "month" : null;
+    if (!plan) throw new HttpError(400, "plan");
+    await svc.requireMember(gid, uid);
+    const st = await svc.groupState(gid, uid);
+    if (st.plus.forever) throw new HttpError(409, "already");
+    const t = TEXTS[(await svc.getMe(uid)).lang];
+    const url = await bot.call<string>("createInvoiceLink", {
+      title: t.plusTitle,
+      description: plan === "month" ? t.plusDescMonth(st.name) : t.plusDescForever(st.name),
+      payload: `plus:${gid}:${plan}:${uid}`,
+      currency: "XTR",
+      prices: [{ label: t.plusTitle, amount: PLUS_PRICES[plan] }],
+      ...(plan === "month" ? { subscription_period: PLUS_PERIOD_SECONDS } : {}),
+    });
+    return json({ url });
+  }
+  if (method === "POST" && sub === "labels") {
+    await svc.addLabel(gid, uid, body);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "DELETE" && seg[2] === "labels" && seg[3]) {
+    await svc.deleteLabel(gid, uid, seg[3]);
+    return json(await svc.groupState(gid, uid));
+  }
+  if (method === "POST" && sub === "receipt") {
+    await svc.requireMember(gid, uid);
+    if (!(await svc.isPlus(gid))) throw new HttpError(402, "plus");
+    const image = typeof body.image === "string" ? body.image : "";
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(image) || image.length > 2_000_000) throw new HttpError(400, "image");
+    if (!env.AI) throw new HttpError(501, "no_ai");
+    if (!(await svc.takeReceipt(gid))) throw new HttpError(429, "receipts_today");
+    return json(await readReceipt(env.AI, image));
   }
   if (method === "POST" && sub === "leave") {
     await svc.leaveGroup(gid, uid);
@@ -103,7 +158,7 @@ async function route(method: string, path: string, init: InitData, body: Record<
       const handles = await svc.usernames(gid);
       const owers = e.shares.filter((s) => s.member !== e.payer && s.amount > 0);
       await tell(env, bot, svc, st, (t, fmt) => {
-        const head = withEmoji(t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length), e.category);
+        const head = withEmoji(t.noticeExpense(me(st), escapeHtml(e.title), fmt(e.amount), memberName(st, e.payer), e.shares.length), labelEmoji(st, e.category));
         if (!owers.length) return head;
         const list = owers
           .map((s) => {
@@ -229,7 +284,11 @@ async function tell(env: Env, bot: Bot, svc: Service, st: GroupState, make: Para
 }
 
 /** Group news lead with the expense's emoji label instead of the generic one. */
-export function withEmoji(text: string, category: string | null): string {
-  const emoji = categoryEmoji(category);
+export function withEmoji(text: string, emoji: string | null): string {
   return emoji ? text.replace(/^\p{Extended_Pictographic}\uFE0F?/u, emoji) : text;
+}
+
+/** Emoji of a built-in label or of one of the kitty's own. */
+export function labelEmoji(st: GroupState, id: string | null): string | null {
+  return categoryEmoji(id) ?? st.labels.find((l) => l.id === id)?.emoji ?? null;
 }

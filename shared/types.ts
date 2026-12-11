@@ -17,6 +17,8 @@ export interface Me {
   revolut: string | null;
   iban: string | null;
   canDm: boolean;
+  /** Left a tip in Stars */
+  supporter: boolean;
 }
 
 export interface GroupSummary {
@@ -37,6 +39,8 @@ export interface Member {
   revolut: string | null;
   iban: string | null;
   canDm: boolean;
+  /** Left a tip in Stars */
+  supporter: boolean;
 }
 
 export interface ExpenseShare {
@@ -56,8 +60,10 @@ export interface Expense {
   recurringId: string | null;
   createdBy: number | null;
   deleted: boolean;
-  /** Emoji label id (shared/categories.ts), or null */
+  /** Emoji label id (shared/categories.ts or one of the kitty's own labels), or null */
   category: string | null;
+  /** What was really paid, when it was in another currency */
+  orig: { amount: number; currency: string; rate: number } | null;
 }
 
 export interface Payment {
@@ -98,6 +104,10 @@ export interface GroupState {
   chat: { title: string | null; notify: boolean } | null;
   /** The caller created this kitty (and can delete it) */
   isOwner: boolean;
+  /** Pari Plus for this kitty */
+  plus: { active: boolean; until: string | null; forever: boolean };
+  /** The kitty's own emoji labels (Plus) */
+  labels: { id: string; emoji: string; name: string }[];
   members: Member[];
   myMemberId: string | null;
   expenses: Expense[];
@@ -134,4 +144,6 @@ export interface ExpenseInput {
   date: string;
   recurring?: boolean;
   category?: string | null;
+  /** Currency the amount is in, when not the kitty's own */
+  currency?: string;
 }

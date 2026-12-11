@@ -127,6 +127,47 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE expenses ADD COLUMN category TEXT`,
     `ALTER TABLE recurring ADD COLUMN category TEXT`,
   ],
+  [
+    // Pari Plus (per kitty, paid in Telegram Stars) and its features.
+    `ALTER TABLE groups ADD COLUMN plus_until TEXT`,
+    `ALTER TABLE groups ADD COLUMN plus_by INTEGER`,
+    `ALTER TABLE users ADD COLUMN supporter INTEGER NOT NULL DEFAULT 0`,
+    `CREATE TABLE IF NOT EXISTS star_payments (
+      charge_id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      group_id TEXT,
+      kind TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE TABLE IF NOT EXISTS group_labels (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL,
+      emoji TEXT NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS group_labels_group ON group_labels(group_id)`,
+    // Expenses paid in another currency keep what was really paid; amount is converted.
+    `ALTER TABLE expenses ADD COLUMN orig_amount INTEGER`,
+    `ALTER TABLE expenses ADD COLUMN orig_currency TEXT`,
+    `ALTER TABLE expenses ADD COLUMN fx_rate REAL`,
+    `CREATE TABLE IF NOT EXISTS fx_rates (
+      day TEXT NOT NULL,
+      base TEXT NOT NULL,
+      quote TEXT NOT NULL,
+      rate REAL NOT NULL,
+      PRIMARY KEY (day, base, quote)
+    )`,
+    `CREATE TABLE IF NOT EXISTS usage (
+      group_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (group_id, day, kind)
+    )`,
+  ],
 ];
 
 let migrated = false;

@@ -39,6 +39,7 @@ interface WebApp {
   openTelegramLink(url: string): void;
   shareMessage?(id: string, cb?: (sent: boolean) => void): void;
   requestWriteAccess?(cb?: (granted: boolean) => void): void;
+  openInvoice?(url: string, cb?: (status: "paid" | "cancelled" | "failed" | "pending") => void): void;
   onEvent(e: string, cb: Cb): void;
 }
 
@@ -101,6 +102,17 @@ export function shareMessage(id: string): Promise<boolean> {
   return new Promise((resolve) => {
     if (!canShareMessage()) return resolve(false);
     w!.shareMessage!(id, (sent) => resolve(!!sent));
+  });
+}
+
+/** Opens a Stars invoice; resolves with Telegram's status ("paid", "cancelled", "failed", "pending"). */
+export function openInvoice(url: string): Promise<string> {
+  return new Promise((resolve) => {
+    if (w?.openInvoice && insideTelegram) w.openInvoice(url, (status) => resolve(status));
+    else {
+      globalThis.open(url, "_blank");
+      resolve("pending");
+    }
   });
 }
 

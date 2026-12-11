@@ -23,7 +23,7 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
   await bot.call("setWebhook", {
     url,
     secret_token: await webhookSecret(env.BOT_TOKEN),
-    allowed_updates: ["message", "inline_query", "my_chat_member"],
+    allowed_updates: ["message", "inline_query", "my_chat_member", "pre_checkout_query"],
     drop_pending_updates: false,
   });
   done.push("webhook");
@@ -59,11 +59,27 @@ interface Update {
     from?: { id: number; first_name: string; language_code?: string; is_bot?: boolean };
     text?: string;
     migrate_to_chat_id?: number;
+    successful_payment?: {
+      currency: string;
+      total_amount: number;
+      invoice_payload: string;
+      telegram_payment_charge_id: string;
+      subscription_expiration_date?: number;
+      is_recurring?: boolean;
+      is_first_recurring?: boolean;
+    };
   };
   my_chat_member?: {
     chat: { id: number; type: string };
     from?: { id: number; first_name: string; is_bot?: boolean };
     new_chat_member: { status: string };
+  };
+  pre_checkout_query?: {
+    id: string;
+    from: { id: number; language_code?: string };
+    currency: string;
+    total_amount: number;
+    invoice_payload: string;
   };
   inline_query?: {
     id: string;
@@ -79,6 +95,44 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const st = u.new_chat_member.status;
     if (st === "left" || st === "kicked") await svc.forgetChat(u.chat.id);
     else if (u.from && !u.from.is_bot && u.chat.type !== "private") await svc.rememberChatUser(u.chat.id, u.from.id, u.from.first_name);
+    return;
+  }
+
+  // Stars: Telegram asks before charging; the answer must come within 10 seconds.
+  if (update.pre_checkout_query) {
+    const q = update.pre_checkout_query;
+    const check = q.currency === "XTR" ? await svc.checkPayload(q.invoice_payload, q.from.id, q.total_amount) : { ok: false as const, reason: "currency" };
+    await bot.call("answerPreCheckoutQuery", {
+      pre_checkout_query_id: q.id,
+      ok: check.ok,
+      ...(check.ok ? {} : { error_message: TEXTS[pickLang(q.from.language_code)].payRefused }),
+    });
+    return;
+  }
+
+  if (update.message?.successful_payment && update.message.from) {
+    const m = update.message;
+    const sp = m.successful_payment!;
+    const lang = pickLang(m.from!.language_code);
+    const t = TEXTS[lang];
+    const done = await svc.recordStars({
+      charge: sp.telegram_payment_charge_id,
+      userId: m.from!.id,
+      payload: sp.invoice_payload,
+      total: sp.total_amount,
+      expires: sp.subscription_expiration_date,
+      recurring: sp.is_recurring && !sp.is_first_recurring,
+    });
+    if (!done) return;
+    if (done.kind === "tip") {
+      await bot.tryMessage(m.chat.id, t.thanksTip);
+      return;
+    }
+    if (done.renewal) return;
+    const st = await svc.groupState(done.groupId, m.from!.id);
+    const until = done.plan === "forever" ? null : new Date(done.until).toLocaleDateString(lang, { day: "numeric", month: "long" });
+    await bot.tryMessage(m.chat.id, t.thanksPlus(escapeHtml(st.name), until), openKeyboard(env, lang, st.invite));
+    await notifyGroup(env, bot, svc, st, (tt) => tt.noticePlus(memberName(st, st.myMemberId ?? ""))).catch(() => false);
     return;
   }
 

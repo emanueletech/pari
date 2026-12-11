@@ -1,4 +1,6 @@
 export interface Env {
+  /** Workers AI, for reading receipt photos (Pari Plus). Optional so other copies can run without it. */
+  AI?: Ai;
   DB: D1Database;
   ASSETS: Fetcher;
   /** Secret: the token from @BotFather */

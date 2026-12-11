@@ -1,9 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { categoryEmoji } from "../../../shared/categories";
 import type { Expense, GroupState, Payment } from "../../../shared/types";
 import { api } from "../api";
 import { money, monthLabel, shortDate } from "../format";
-import { useI18n, type Key } from "../i18n";
+import { useI18n } from "../i18n";
+import { labelEmoji, labelName } from "../labels";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
 import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
@@ -266,7 +266,7 @@ export function Group({ id }: { id: string }) {
             <div class="row" key={r.id}>
               {r.category ? (
                 <div class="avatar sm emoji" style={{ fontSize: "17px" }}>
-                  {categoryEmoji(r.category)}
+                  {labelEmoji(st, r.category)}
                 </div>
               ) : (
                 <div class="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
@@ -301,10 +301,10 @@ export function Group({ id }: { id: string }) {
                 key={c}
                 class={`cat-chip ${activeFilter === c ? "on" : ""}`}
                 aria-pressed={activeFilter === c}
-                aria-label={`${t(`cat_${c}` as Key)}: ${fmt(total)}`}
+                aria-label={`${labelName(st, c, t)}: ${fmt(total)}`}
                 onClick={() => (haptic.select(), setFilter(activeFilter === c ? null : c))}
               >
-                <span>{categoryEmoji(c)}</span>
+                <span>{labelEmoji(st, c)}</span>
                 <b>{fmt(total)}</b>
               </button>
             ))}
@@ -360,8 +360,8 @@ function ExpenseRow({ e, st, onOpen }: { e: Expense; st: GroupState; onOpen: () 
   return (
     <button class="row" onClick={() => (haptic.tap(), onOpen())}>
       {e.category ? (
-        <div class="avatar emoji" role="img" aria-label={t(`cat_${e.category}` as Key)}>
-          {categoryEmoji(e.category)}
+        <div class="avatar emoji" role="img" aria-label={labelName(st, e.category, t)}>
+          {labelEmoji(st, e.category)}
         </div>
       ) : payer ? (
         <Avatar member={payer} />
@@ -374,6 +374,7 @@ function ExpenseRow({ e, st, onOpen }: { e: Expense; st: GroupState; onOpen: () 
         </div>
         <div class="sub">
           {e.payer === mine ? t("youPaid") : t("paidBy", { name: payer?.name ?? "?" })} · {shortDate(e.date, locale)}
+          {e.orig && ` · ${t("paidIn", { amount: money(e.orig.amount, e.orig.currency, locale) })}`}
         </div>
       </div>
       <div class="end">

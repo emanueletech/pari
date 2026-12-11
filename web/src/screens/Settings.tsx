@@ -6,7 +6,8 @@ import { money } from "../format";
 import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
-import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
+import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
+import { confirm, haptic, openInvoice, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
@@ -82,6 +83,49 @@ export function Settings({ id }: { id?: string }) {
     }
   };
 
+  // Stars: open Telegram's invoice, then wait for the bot to record the payment.
+  const buyPlus = async (plan: "month" | "forever") => {
+    if (!st) return;
+    try {
+      const { url } = await api.plusInvoice(st.id, plan);
+      const status = await openInvoice(url);
+      if (status !== "paid") return;
+      haptic.success();
+      toast(t("plusWaiting"));
+      for (let i = 0; i < 8; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const fresh = await api.group(st.id);
+        putGroup(fresh);
+        if (fresh.plus.active) return toast(t("plusActivated"));
+      }
+    } catch {
+      haptic.error();
+      toast(t("error"));
+    }
+  };
+
+  const tip = async (stars: number) => {
+    try {
+      const { url } = await api.tipInvoice(stars);
+      if ((await openInvoice(url)) !== "paid") return;
+      haptic.success();
+      setMe({ ...me, supporter: true });
+      toast(t("tipThanks"));
+    } catch {
+      haptic.error();
+      toast(t("error"));
+    }
+  };
+
+  const removeLabel = async (lid: string, name: string) => {
+    if (!st || !(await confirm(t("deleteLabelConfirm", { name })))) return;
+    try {
+      putGroup(await api.deleteLabel(st.id, lid));
+    } catch {
+      toast(t("error"));
+    }
+  };
+
   const removeKitty = async () => {
     if (!st) return;
     let question: string;
@@ -137,7 +181,14 @@ export function Settings({ id }: { id?: string }) {
               <div class="row" key={m.id}>
                 <Avatar member={m} size="sm" />
                 <div class="grow">
-                  <div class="title">{m.isMe ? `${m.name} (${t("you")})` : m.name}</div>
+                  <div class="title">
+                    {m.isMe ? `${m.name} (${t("you")})` : m.name}
+                    {m.supporter && (
+                      <span class="badge" title={t("supporter")}>
+                        ✨ {t("supporter")}
+                      </span>
+                    )}
+                  </div>
                   {!m.userId && <div class="sub">{t("waitingToJoin")}</div>}
                 </div>
               </div>
@@ -159,7 +210,7 @@ export function Settings({ id }: { id?: string }) {
                   </div>
                   <Switch on={st.chat.notify} onChange={setNotify} label={t("groupNewsNotify")} />
                 </div>
-                <div class="btns" style={{ paddingTop: "8px" }}>
+                <div class="btns pad" style={{ paddingTop: "4px" }}>
                   <button class="btn soft sm" onClick={() => openTelegramLink(addToGroupLink(st.invite))}>
                     {t("groupNewsChange")}
                   </button>
@@ -169,11 +220,53 @@ export function Settings({ id }: { id?: string }) {
                 </div>
               </>
             ) : (
-              <button class="btn tint block" onClick={() => (haptic.tap(), openTelegramLink(addToGroupLink(st.invite)))}>
-                <Icon name="bell" /> {t("groupNewsAdd")}
-              </button>
+              <div class="pad">
+                <button class="btn tint block" onClick={() => (haptic.tap(), openTelegramLink(addToGroupLink(st.invite)))}>
+                  <Icon name="bell" /> {t("groupNewsAdd")}
+                </button>
+              </div>
             )}
           </Section>
+          <Section head={t("plusHead")} foot={t("plusFoot")}>
+            <div class="pad">
+            <ul class="perks">
+              <li>{t("plusPerkReceipt")}</li>
+              <li>{t("plusPerkFx")}</li>
+              <li>{t("plusPerkLabels")}</li>
+            </ul>
+            {st.plus.active ? (
+              <div class="plus-on">
+                {st.plus.forever ? t("plusActiveForever") : t("plusActiveUntil", { date: new Date(st.plus.until!).toLocaleDateString(locale, { day: "numeric", month: "long" }) })}
+              </div>
+            ) : null}
+            {!st.plus.forever && (
+              <div class="btns" style={{ paddingTop: "10px" }}>
+                {!st.plus.active && (
+                  <button class="btn tint" onClick={() => (haptic.tap(), buyPlus("month"))}>
+                    {t("plusMonth", { n: PLUS_PRICES.month })}
+                  </button>
+                )}
+                <button class="btn gold" onClick={() => (haptic.tap(), buyPlus("forever"))}>
+                  {t("plusForever", { n: PLUS_PRICES.forever })}
+                </button>
+              </div>
+            )}
+            </div>
+          </Section>
+          {st.labels.length > 0 && (
+            <Section head={t("labelsHead")}>
+              <div class="chips">
+                {st.labels.map((l) => (
+                  <span class="chip" key={l.id}>
+                    {l.emoji} {l.name}
+                    <button aria-label={t("deleteLabelConfirm", { name: l.name })} onClick={() => removeLabel(l.id, l.name)}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </Section>
+          )}
           <button class="btn soft block" style={{ marginBottom: "6px" }} onClick={() => shareCard(st, "invite", t, toast)}>
             <Icon name="share" /> {t("invite")}
           </button>
@@ -216,6 +309,19 @@ export function Settings({ id }: { id?: string }) {
               {t("allow")}
             </button>
           )}
+        </div>
+      </Section>
+
+      <Section head={t("tipHead")} foot={t("tipFoot")}>
+        <div class="pad">
+        {me.supporter && <div class="plus-on">{t("tipThanks")}</div>}
+        <div class="btns" style={{ paddingTop: me.supporter ? "10px" : "0" }}>
+          {TIP_AMOUNTS.map((n) => (
+            <button key={n} class="btn soft sm" onClick={() => (haptic.tap(), tip(n))}>
+              {n} ⭐
+            </button>
+          ))}
+        </div>
         </div>
       </Section>
 

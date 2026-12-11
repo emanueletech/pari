@@ -1,5 +1,5 @@
 // Pari Worker: serves the Mini App, its API, the bot webhook and the daily job.
-import { handleApi, withEmoji } from "./api";
+import { handleApi, labelEmoji, withEmoji } from "./api";
 import { webhookSecret } from "./auth";
 import { configureBot, handleUpdate, money, notifyGroup, openKeyboard } from "./bot";
 import type { Env } from "./env";
@@ -90,7 +90,7 @@ export async function runDaily(env: Env, svc: Service, bot: Bot): Promise<number
       if (res.createdBy) {
         const st = await svc.groupState(res.groupId, res.createdBy);
         const title = escapeHtml(r.title as string);
-        if (st.myMemberId) await notifyGroup(env, bot, svc, st, (t, fmt) => withEmoji(t.noticeRecurring(title, fmt(r.amount as number), res.shares.length), (r.category as string) ?? null)).catch(() => false);
+        if (st.myMemberId) await notifyGroup(env, bot, svc, st, (t, fmt) => withEmoji(t.noticeRecurring(title, fmt(r.amount as number), res.shares.length), labelEmoji(st, (r.category as string) ?? null))).catch(() => false);
       }
       for (const s of res.shares) {
         const who = await svc.memberUser(res.groupId, s.member);

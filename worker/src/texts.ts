@@ -32,6 +32,15 @@ export interface BotTexts {
   noticePaymentCancelled: (who: string, from: string, to: string, amount: string) => string;
   noticeOwes: (payer: string, list: string) => string;
   credits: (author: string, url: string) => string;
+  plusTitle: string;
+  plusDescMonth: (group: string) => string;
+  plusDescForever: (group: string) => string;
+  tipTitle: string;
+  tipDesc: string;
+  payRefused: string;
+  thanksTip: string;
+  thanksPlus: (group: string, until: string | null) => string;
+  noticePlus: (who: string) => string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -76,6 +85,15 @@ const it: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> ha annullato il pagamento di ${a} da ${f} a ${to}`,
   noticeOwes: (p, l) => `👉 Devono a ${p}: ${l}`,
   credits: (a, u) => `Creato da <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus per la cassa «${g}» per un mese, si rinnova da solo: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
+  plusDescForever: (g) => `Pari Plus per sempre sulla cassa «${g}»: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
+  tipTitle: "Un caffè per Pari",
+  tipDesc: "Grazie! Pari resta gratis per tutti anche grazie a te. Ricevi il badge ✨ Sostenitore.",
+  payRefused: "Questo pagamento non è più valido. Riapri Pari e riprova.",
+  thanksTip: "☕ Grazie del caffè! Da ora hai il badge ✨ Sostenitore in tutte le tue casse.",
+  thanksPlus: (g, u) => (u ? `✨ Pari Plus è attivo sulla cassa <b>${g}</b> fino al ${u} e si rinnova da solo. Puoi disdirlo quando vuoi dalle impostazioni di Telegram.` : `✨ Pari Plus è attivo per sempre sulla cassa <b>${g}</b>. Grazie!`),
+  noticePlus: (w) => `✨ <b>${w}</b> ha attivato Pari Plus per questa cassa: scontrini in foto, spese in altre valute ed etichette personalizzate per tutti.`,
 };
 
 const en: BotTexts = {
@@ -111,6 +129,15 @@ const en: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelled the ${a} payment from ${f} to ${to}`,
   noticeOwes: (p, l) => `👉 Owe ${p}: ${l}`,
   credits: (a, u) => `Made by <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus for the kitty «${g}» for one month, renews by itself: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
+  plusDescForever: (g) => `Pari Plus forever on the kitty «${g}»: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
+  tipTitle: "A coffee for Pari",
+  tipDesc: "Thank you! You help keep Pari free for everyone. You get the ✨ Supporter badge.",
+  payRefused: "This payment is no longer valid. Open Pari again and retry.",
+  thanksTip: "☕ Thanks for the coffee! You now have the ✨ Supporter badge in all your kitties.",
+  thanksPlus: (g, u) => (u ? `✨ Pari Plus is on for the kitty <b>${g}</b> until ${u} and renews by itself. You can cancel any time from Telegram's settings.` : `✨ Pari Plus is on forever for the kitty <b>${g}</b>. Thank you!`),
+  noticePlus: (w) => `✨ <b>${w}</b> turned on Pari Plus for this kitty: receipt photos, expenses in other currencies and custom labels for everyone.`,
 };
 
 const es: BotTexts = {
@@ -146,6 +173,15 @@ const es: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> anuló el pago de ${a} de ${f} a ${to}`,
   noticeOwes: (p, l) => `👉 Deben a ${p}: ${l}`,
   credits: (a, u) => `Creado por <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus para el bote «${g}» durante un mes, se renueva solo: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
+  plusDescForever: (g) => `Pari Plus para siempre en el bote «${g}»: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
+  tipTitle: "Un café para Pari",
+  tipDesc: "¡Gracias! Ayudas a que Pari siga gratis para todos. Recibes la insignia ✨ Mecenas.",
+  payRefused: "Este pago ya no es válido. Abre Pari de nuevo e inténtalo otra vez.",
+  thanksTip: "☕ ¡Gracias por el café! Ahora tienes la insignia ✨ Mecenas en todos tus botes.",
+  thanksPlus: (g, u) => (u ? `✨ Pari Plus está activo en el bote <b>${g}</b> hasta el ${u} y se renueva solo. Puedes cancelarlo cuando quieras en los ajustes de Telegram.` : `✨ Pari Plus está activo para siempre en el bote <b>${g}</b>. ¡Gracias!`),
+  noticePlus: (w) => `✨ <b>${w}</b> activó Pari Plus en este bote: tickets en foto, gastos en otras monedas y etiquetas propias para todos.`,
 };
 
 const pt: BotTexts = {
@@ -181,6 +217,15 @@ const pt: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelou o pagamento de ${a} de ${f} para ${to}`,
   noticeOwes: (p, l) => `👉 Devem a ${p}: ${l}`,
   credits: (a, u) => `Criado por <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus para a vaquinha «${g}» por um mês, renova sozinho: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
+  plusDescForever: (g) => `Pari Plus para sempre na vaquinha «${g}»: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
+  tipTitle: "Um café para o Pari",
+  tipDesc: "Obrigado! Você ajuda o Pari a continuar grátis para todos. Ganha o selo ✨ Apoiador.",
+  payRefused: "Este pagamento não é mais válido. Abra o Pari de novo e tente outra vez.",
+  thanksTip: "☕ Obrigado pelo café! Agora você tem o selo ✨ Apoiador em todas as suas vaquinhas.",
+  thanksPlus: (g, u) => (u ? `✨ O Pari Plus está ativo na vaquinha <b>${g}</b> até ${u} e renova sozinho. Você pode cancelar quando quiser nos ajustes do Telegram.` : `✨ O Pari Plus está ativo para sempre na vaquinha <b>${g}</b>. Obrigado!`),
+  noticePlus: (w) => `✨ <b>${w}</b> ativou o Pari Plus nesta vaquinha: recibos por foto, gastos em outras moedas e etiquetas próprias para todos.`,
 };
 
 const de: BotTexts = {
@@ -216,6 +261,15 @@ const de: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> hat die Zahlung von ${a} von ${f} an ${to} storniert`,
   noticeOwes: (p, l) => `👉 Schulden ${p}: ${l}`,
   credits: (a, u) => `Erstellt von <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus für die Kasse «${g}» für einen Monat, verlängert sich selbst: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
+  plusDescForever: (g) => `Pari Plus für immer für die Kasse «${g}»: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
+  tipTitle: "Ein Kaffee für Pari",
+  tipDesc: "Danke! Du hilfst, dass Pari für alle kostenlos bleibt. Du bekommst das Abzeichen ✨ Unterstützer.",
+  payRefused: "Diese Zahlung ist nicht mehr gültig. Öffne Pari erneut und versuche es noch einmal.",
+  thanksTip: "☕ Danke für den Kaffee! Du hast jetzt das Abzeichen ✨ Unterstützer in all deinen Kassen.",
+  thanksPlus: (g, u) => (u ? `✨ Pari Plus ist für die Kasse <b>${g}</b> bis ${u} aktiv und verlängert sich selbst. Du kannst es jederzeit in den Telegram-Einstellungen kündigen.` : `✨ Pari Plus ist für die Kasse <b>${g}</b> für immer aktiv. Danke!`),
+  noticePlus: (w) => `✨ <b>${w}</b> hat Pari Plus für diese Kasse aktiviert: Belege per Foto, Ausgaben in anderen Währungen und eigene Etiketten für alle.`,
 };
 
 const fr: BotTexts = {
@@ -251,6 +305,15 @@ const fr: BotTexts = {
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> a annulé le paiement de ${a} de ${f} à ${to}`,
   noticeOwes: (p, l) => `👉 Doivent à ${p} : ${l}`,
   credits: (a, u) => `Créé par <a href="${u}">${a}</a>`,
+  plusTitle: "Pari Plus",
+  plusDescMonth: (g) => `Pari Plus pour la cagnotte « ${g} » pendant un mois, renouvelé automatiquement : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
+  plusDescForever: (g) => `Pari Plus pour toujours sur la cagnotte « ${g} » : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
+  tipTitle: "Un café pour Pari",
+  tipDesc: "Merci ! Tu aides Pari à rester gratuit pour tous. Tu reçois le badge ✨ Soutien.",
+  payRefused: "Ce paiement n'est plus valable. Rouvre Pari et réessaie.",
+  thanksTip: "☕ Merci pour le café ! Tu as maintenant le badge ✨ Soutien dans toutes tes cagnottes.",
+  thanksPlus: (g, u) => (u ? `✨ Pari Plus est actif sur la cagnotte <b>${g}</b> jusqu'au ${u} et se renouvelle automatiquement. Tu peux l'annuler à tout moment dans les réglages de Telegram.` : `✨ Pari Plus est actif pour toujours sur la cagnotte <b>${g}</b>. Merci !`),
+  noticePlus: (w) => `✨ <b>${w}</b> a activé Pari Plus pour cette cagnotte : tickets en photo, dépenses dans d'autres devises et étiquettes personnalisées pour tous.`,
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };
