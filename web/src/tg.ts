@@ -36,6 +36,7 @@ interface WebApp {
   showConfirm?(msg: string, cb: (ok: boolean) => void): void;
   showAlert?(msg: string, cb?: Cb): void;
   openLink(url: string): void;
+  close?(): void;
   openTelegramLink(url: string): void;
   shareMessage?(id: string, cb?: (sent: boolean) => void): void;
   requestWriteAccess?(cb?: (granted: boolean) => void): void;
@@ -87,6 +88,13 @@ export function alertMsg(message: string): Promise<void> {
 export function openLink(url: string): void {
   if (w && insideTelegram) w.openLink(url);
   else globalThis.open(url, "_blank");
+}
+
+/** Closes the Mini App and returns to the chat. Returns false outside Telegram. */
+export function closeApp(): boolean {
+  if (!insideTelegram || !w?.close) return false;
+  w.close();
+  return true;
 }
 
 export function openTelegramLink(url: string): void {

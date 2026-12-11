@@ -7,7 +7,7 @@ import { inputAmount, money, todayIso } from "../format";
 import { useI18n, type Key } from "../i18n";
 import { labelName } from "../labels";
 import { useStore } from "../store";
-import { confirm, haptic } from "../tg";
+import { closeApp, confirm, haptic, insideTelegram } from "../tg";
 import { Avatar, MainAction, Section, Switch, useToast } from "../ui";
 
 export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string }) {
@@ -180,6 +180,12 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
       else {
         const res = await api.addExpense(id, body);
         putGroup(res);
+        // The bot has just posted the expense in the linked group: go straight back to the chat.
+        if (res.chat?.notify && insideTelegram) {
+          haptic.success();
+          setTimeout(() => closeApp() || pop(), 250);
+          return;
+        }
         setLastAdded({ group: id, expense: res.createdExpense });
       }
       haptic.success();
