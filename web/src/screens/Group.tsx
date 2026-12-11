@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { labelEmoji, labelName } from "../labels";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
-import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, haptic, insideTelegram, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
 
 const todayMonth = () => {
@@ -105,9 +105,11 @@ export function Group({ id }: { id: string }) {
         <div class="grow">
           <h2>{st.name}</h2>
         </div>
-        <button class="icon-btn" aria-label={t("tutorialOpen")} onClick={() => push({ name: "tutorial" })}>
-          <Icon name="help" />
-        </button>
+        {insideTelegram && (
+          <button class="icon-btn" aria-label={t("tutorialOpen")} onClick={() => push({ name: "tutorial" })}>
+            <Icon name="help" />
+          </button>
+        )}
         <button class="icon-btn" aria-label={t("history")} onClick={() => push({ name: "history", id })}>
           <Icon name="history" />
         </button>
@@ -239,7 +241,7 @@ export function Group({ id }: { id: string }) {
         </div>
       )}
 
-      {!me.canDm && !dmDismissed && joinedCount > 1 && !lastAddedHere && incoming.length === 0 && (
+      {insideTelegram && !me.canDm && !dmDismissed && joinedCount > 1 && !lastAddedHere && incoming.length === 0 && (
         <div class="section">
           <div class="banner">
             <div class="ico">

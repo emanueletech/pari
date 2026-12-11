@@ -184,6 +184,17 @@ export const MIGRATIONS: string[][] = [
     `CREATE TABLE IF NOT EXISTS chat_greeted (chat_id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')))`,
     `CREATE TABLE IF NOT EXISTS tutorial_seen (chat_id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')))`,
   ],
+  [
+    // Pari from a plain browser (e.g. a link shared on WhatsApp): people get a negative user id and a
+    // secret kept on their phone. Only its SHA-256 is stored.
+    `CREATE TABLE IF NOT EXISTS web_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      seen_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS web_sessions_user ON web_sessions(user_id)`,
+  ],
 ];
 
 let migrated = false;

@@ -401,7 +401,7 @@ async function tidy(env: Env, bot: Bot, svc: Service, m: { chat: { id: number };
 /** How to call someone in a group message: @username, or a mention by id that still notifies them. */
 export function mention(name: string, userId: number | null, username: string | null): string {
   if (username) return `@${escapeHtml(username)}`;
-  if (userId) return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
+  if (userId && userId > 0) return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
   return escapeHtml(name);
 }
 

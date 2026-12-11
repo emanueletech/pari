@@ -1,3 +1,5 @@
+import { insideTelegram } from "./tg";
+import { webInviteLink } from "./web";
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { useCallback, useContext, useState } from "preact/hooks";
@@ -16,7 +18,8 @@ export type View =
   | { name: "tutorial" };
 
 export const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) ?? "PariCassaBot";
-export const inviteLink = (invite: string) => `https://t.me/${BOT_USERNAME}?startapp=g_${invite}`;
+/** Telegram users invite through the bot; browser users share the web address. */
+export const inviteLink = (invite: string) => (insideTelegram ? `https://t.me/${BOT_USERNAME}?startapp=g_${invite}` : webInviteLink(invite));
 /** Opens Telegram's group picker; once added, the bot links this kitty to the chosen group. */
 // "admin=delete_messages" makes Telegram offer to add the bot as admin with only that right,
 // so it can remove the command that started it and keep the group tidy.

@@ -124,6 +124,14 @@ export interface GroupState {
   stats: { myShareMonth: number; myPaidMonth: number; groupMonth: number };
 }
 
+/** Public view of a kitty for someone who opened its link in a browser and hasn't joined yet. */
+export interface WebInvite {
+  group: string;
+  name: string;
+  creator: string | null;
+  members: { id: string; name: string; claimed: boolean }[];
+}
+
 export interface Bootstrap {
   me: Me;
   groups: GroupSummary[];

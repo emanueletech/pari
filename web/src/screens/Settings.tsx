@@ -7,7 +7,8 @@ import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
 import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
-import { confirm, haptic, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, copyText, haptic, insideTelegram, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
+import { personalLink, webToken } from "../web";
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
@@ -248,7 +249,8 @@ export function Settings({ id }: { id?: string }) {
                 {st.plus.forever ? t("plusActiveForever") : t("plusActiveUntil", { date: new Date(st.plus.until!).toLocaleDateString(locale, { day: "numeric", month: "long" }) })}
               </div>
             ) : null}
-            {!st.plus.forever && (
+            {!insideTelegram && !st.plus.active && <p class="muted" style={{ margin: "8px 0 0", fontSize: "14px" }}>{t("plusTelegramOnly")}</p>}
+            {insideTelegram && !st.plus.forever && (
               <div class="btns" style={{ paddingTop: "10px" }}>
                 {!st.plus.active && (
                   <button class="btn tint" onClick={() => (haptic.tap(), buyPlus("month"))}>
@@ -308,7 +310,7 @@ export function Settings({ id }: { id?: string }) {
             ))}
           </select>
         </div>
-        <div class="row plain">
+        {insideTelegram && <div class="row plain">
           <div class="grow">
             <div class="title">{t("messages")}</div>
             <div class="sub">{me.canDm ? t("messagesOn") : t("messagesOff")}</div>
@@ -318,10 +320,22 @@ export function Settings({ id }: { id?: string }) {
               {t("allow")}
             </button>
           )}
-        </div>
+        </div>}
       </Section>
 
-      <Section head={t("tipHead")} foot={t("tipFoot")}>
+      {!insideTelegram && webToken() && (
+        <Section head={t("accessHead")}>
+          <div class="pad">
+            <p class="muted" style={{ margin: 0, fontSize: "14px" }}>{t("accessBody", { name: me.firstName })}</p>
+            <div class="access-link">{personalLink(webToken()!)}</div>
+            <button class="btn tint sm" onClick={async () => (await copyText(personalLink(webToken()!))) && toast(t("accessCopied"))}>
+              <Icon name="copy" size={16} /> {t("accessCopy")}
+            </button>
+          </div>
+        </Section>
+      )}
+
+      {insideTelegram && <Section head={t("tipHead")} foot={t("tipFoot")}>
         <div class="pad">
         {me.supporter && <div class="plus-on">{t("tipThanks")}</div>}
         {me.starsGiven > 0 && (
@@ -345,7 +359,7 @@ export function Settings({ id }: { id?: string }) {
           {t("seeSupporters")} →
         </button>
         </div>
-      </Section>
+      </Section>}
 
       {st && (
         <button class="btn danger block" style={{ marginBottom: "16px" }} onClick={removeKitty}>

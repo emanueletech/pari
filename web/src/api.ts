@@ -1,5 +1,14 @@
-import type { Activity, Bootstrap, GroupState, Me } from "../../shared/types";
-import { initData } from "./tg";
+import type { Activity, Bootstrap, GroupState, Me, WebInvite } from "../../shared/types";
+import { initData, insideTelegram } from "./tg";
+import { inviteFromPath, webToken } from "./web";
+
+function authHeaders(): Record<string, string> {
+  if (insideTelegram) return { authorization: `tma ${initData}` };
+  const h: Record<string, string> = { authorization: `web ${webToken() ?? ""}` };
+  const invite = inviteFromPath();
+  if (invite) h["x-pari-start"] = `g_${invite}`;
+  return h;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -13,7 +22,7 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { authorization: `tma ${initData}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+    headers: { ...authHeaders(), ...(body !== undefined ? { "content-type": "application/json" } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -22,6 +31,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
+  webInvite: (invite: string) => call<WebInvite>("GET", `/web/invite/${invite}`),
+  webStart: (b: { name?: string; lang: string; invite?: string; claim?: string }) => call<{ token: string; group: string | null }>("POST", "/web/start", b),
   bootstrap: () => call<Bootstrap>("GET", "/bootstrap"),
   updateMe: (b: Partial<Pick<Me, "paypal" | "revolut" | "iban" | "lang" | "listing">>) => call<Me>("PUT", "/me", b),
   setDm: (allowed: boolean) => call("POST", "/me/dm", { allowed }),

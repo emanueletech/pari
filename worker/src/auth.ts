@@ -98,3 +98,13 @@ export function randomId(bytes = 9): string {
   const b = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+
+/** SHA-256 in hex: web sessions store only this, never the secret itself. */
+export async function sha256(text: string): Promise<string> {
+  return toHex(await crypto.subtle.digest("SHA-256", enc.encode(text)));
+}
+
+/** Web users are not Telegram accounts: they get negative ids so the two can never collide. */
+export function isWebUser(userId: number | null | undefined): boolean {
+  return typeof userId === "number" && userId < 0;
+}

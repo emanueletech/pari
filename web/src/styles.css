@@ -259,3 +259,11 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .tut-dots { display: flex; gap: 6px; }
 .tut-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--hint) 45%, transparent); }
 .tut-dots button.on { width: 20px; border-radius: 4px; background: var(--accent); }
+
+/* Pari in a plain browser */
+.web-top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: max(6px, env(safe-area-inset-top)) 8px 4px; }
+.web-back { border: 0; background: none; color: var(--link); font-size: 17px; padding: 6px 8px; }
+.row.picked { background: var(--accent-soft); }
+.row:disabled { opacity: 1; }
+.row:disabled .title { color: var(--sub); }
+.access-link { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; color: var(--sub); background: color-mix(in srgb, var(--hint) 10%, transparent); border-radius: 10px; padding: 8px 10px; margin: 8px 0 10px; }

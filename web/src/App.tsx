@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Bootstrap } from "../../shared/types";
 import { api } from "./api";
 import { I18n, LOCALES, makeT, useI18n } from "./i18n";
@@ -13,6 +13,9 @@ import { Tutorial } from "./screens/Tutorial";
 import { Settle } from "./screens/Settle";
 import { StoreProvider, useStore, type View } from "./store";
 import { insideTelegram, tg } from "./tg";
+import { WebJoin, WebWelcome } from "./screens/WebEntry";
+import { importTokenFromLink, inviteFromPath, setWebToken, webToken } from "./web";
+import { ApiError } from "./api";
 import { Mascot, ToastProvider } from "./ui";
 import { pickLang } from "../../shared/types";
 
@@ -34,11 +37,25 @@ function Router() {
     return () => tg!.BackButton.offClick(onBack);
   }, []);
   useEffect(() => {
-    if (!tg?.BackButton) return;
+    window.scrollTo(0, 0);
+    if (!insideTelegram || !tg?.BackButton) return;
     if (stack.length > 1) tg.BackButton.show();
     else tg.BackButton.hide();
-    window.scrollTo(0, 0);
   }, [stack.length, view]);
+
+  // In a browser the phone's own back gesture goes back a screen too.
+  const depth = useRef(stack.length);
+  useEffect(() => {
+    if (insideTelegram) return;
+    if (stack.length > depth.current) history.pushState({ pari: stack.length }, "");
+    depth.current = stack.length;
+  }, [stack.length]);
+  useEffect(() => {
+    if (insideTelegram) return;
+    const onPop = () => pop();
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
 
   let screen;
   switch (view.name) {
@@ -72,22 +89,15 @@ function Router() {
   }
   return (
     <I18n.Provider value={i18n}>
+      {!insideTelegram && stack.length > 1 && (
+        <div class="web-top">
+          <button class="web-back" onClick={() => pop()}>
+            ‹ {i18n.t("back")}
+          </button>
+        </div>
+      )}
       <div key={stack.length + view.name}>{screen}</div>
     </I18n.Provider>
-  );
-}
-
-function Outside() {
-  const { t } = useI18n();
-  return (
-    <div class="screen center" style={{ paddingTop: "18vh" }}>
-      <Mascot size={110} />
-      <h1>{t("outsideTitle")}</h1>
-      <p class="muted">{t("outsideBody")}</p>
-      <a class="btn primary" href="https://t.me/PariCassaBot" style={{ textDecoration: "none", marginTop: "12px" }}>
-        {t("outsideButton")}
-      </a>
-    </div>
   );
 }
 
@@ -97,23 +107,42 @@ export function App() {
   const fallbackLang = pickLang(tg?.initDataUnsafe?.user?.language_code ?? navigator.language);
   const i18n = useMemo(() => ({ t: makeT(fallbackLang), lang: fallbackLang, locale: LOCALES[fallbackLang] }), []);
 
+  // Outside Telegram: "welcome" (say who you are), "join" (pick your name in an invited kitty) or signed in.
+  const [web, setWeb] = useState<"welcome" | "join" | "in">(() => {
+    if (insideTelegram) return "in";
+    importTokenFromLink();
+    return webToken() ? "in" : inviteFromPath() ? "join" : "welcome";
+  });
+
   const load = () => {
     setFailed(false);
     api
       .bootstrap()
       .then(setBoot)
-      .catch(() => setFailed(true));
+      .catch((e) => {
+        // The secret on this device is no longer valid: start over.
+        if (!insideTelegram && e instanceof ApiError && e.status === 401) {
+          setWebToken(null);
+          setWeb(inviteFromPath() ? "join" : "welcome");
+        } else setFailed(true);
+      });
   };
   useEffect(() => {
-    if (insideTelegram) load();
-  }, []);
+    if (web === "in") load();
+  }, [web]);
 
-  if (!insideTelegram)
+  if (web !== "in") {
+    const invite = inviteFromPath();
     return (
       <I18n.Provider value={i18n}>
-        <Outside />
+        {web === "join" && invite ? (
+          <WebJoin invite={invite} onDone={() => setWeb("in")} onInvalid={() => (history.replaceState(null, "", "/"), setWeb("welcome"))} />
+        ) : (
+          <WebWelcome onDone={() => setWeb("in")} />
+        )}
       </I18n.Provider>
     );
+  }
   if (failed)
     return (
       <I18n.Provider value={i18n}>

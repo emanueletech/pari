@@ -12,11 +12,12 @@ import type {
   Member,
   Payment,
   Recurring,
+  WebInvite,
 } from "../../shared/types";
 import { pickLang } from "../../shared/types";
 import { isCategory } from "../../shared/categories";
 import { FX_CURRENCIES, MAX_LABELS, PLUS_FOREVER, PLUS_PRICES, RECEIPTS_PER_DAY, TIP_AMOUNTS, type PlusPlan } from "../../shared/plus";
-import { randomId, type InitData, type TgUser } from "./auth";
+import { randomId, sha256, type InitData, type TgUser } from "./auth";
 
 export class HttpError extends Error {
   constructor(
@@ -36,6 +37,7 @@ export interface ChatRef {
 }
 const MAX_TITLE = 80;
 const MAX_NAME = 40;
+const WEB_STARTS_PER_DAY = 30;
 const MAX_AMOUNT = 10_000_000_00;
 
 export function today(): string {
@@ -139,6 +141,64 @@ export class Service {
 
   async setCanDm(userId: number, allowed: boolean): Promise<void> {
     await this.db.prepare(`UPDATE users SET can_dm = ? WHERE id = ?`).bind(allowed ? 1 : 0, userId).run();
+  }
+
+  // ---------- web (no Telegram) ----------
+
+  /** New person using Pari from a plain browser. Returns the secret that signs them in. */
+  async createWebUser(name: string, lang: Lang): Promise<{ userId: number; token: string }> {
+    let userId = 0;
+    for (let i = 0; i < 5 && !userId; i++) {
+      const n = crypto.getRandomValues(new Uint32Array(2));
+      const id = -((n[0] % 2097152) * 4294967296 + n[1] + 1); // up to 2^53, never 0
+      const taken = await this.db.prepare(`SELECT 1 FROM users WHERE id = ?`).bind(id).first();
+      if (!taken) userId = id;
+    }
+    if (!userId) throw new HttpError(500, "server");
+    const token = randomId(24);
+    await this.db.batch([
+      this.db.prepare(`INSERT INTO users (id, first_name, lang, lang_set, can_dm) VALUES (?, ?, ?, 1, 0)`).bind(userId, name, lang),
+      this.db.prepare(`INSERT INTO web_sessions (token_hash, user_id) VALUES (?, ?)`).bind(await sha256(token), userId),
+    ]);
+    return { userId, token };
+  }
+
+  /** The person behind a web secret, shaped like Telegram's user so the rest of the code is shared. */
+  async webUser(token: string): Promise<TgUser | null> {
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+    const hash = await sha256(token);
+    const r = await this.db
+      .prepare(`SELECT u.id, u.first_name, u.lang, s.seen_at FROM web_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`)
+      .bind(hash)
+      .first<{ id: number; first_name: string; lang: string; seen_at: string }>();
+    if (!r) return null;
+    if (r.seen_at.slice(0, 10) !== today()) await this.db.prepare(`UPDATE web_sessions SET seen_at = datetime('now') WHERE token_hash = ?`).bind(hash).run();
+    return { id: r.id, first_name: r.first_name, language_code: r.lang };
+  }
+
+  /** What the "Who are you?" page shows before the visitor has an identity. Needs the secret invite code. */
+  async inviteInfo(invite: string): Promise<WebInvite | null> {
+    if (!/^[A-Za-z0-9_-]{6,32}$/.test(invite)) return null;
+    const g = await this.db
+      .prepare(`SELECT g.id, g.name, u.first_name AS creator FROM groups g LEFT JOIN users u ON u.id = g.created_by WHERE g.invite = ?`)
+      .bind(invite)
+      .first<{ id: string; name: string; creator: string | null }>();
+    if (!g) return null;
+    const rows = await this.db
+      .prepare(`SELECT id, name, user_id FROM members WHERE group_id = ? ORDER BY created_at, rowid`)
+      .bind(g.id)
+      .all<{ id: string; name: string; user_id: number | null }>();
+    return { group: g.id, name: g.name, creator: g.creator, members: rows.results.map((m) => ({ id: m.id, name: m.name, claimed: m.user_id !== null })) };
+  }
+
+  /** Counts sign-ups per network address and day, so nobody can mint identities in bulk. */
+  async takeWebStart(ip: string): Promise<boolean> {
+    const key = `ip:${(await sha256(`pari-web:${ip}`)).slice(0, 24)}`;
+    const row = await this.db
+      .prepare(`INSERT INTO usage (group_id, day, kind, n) VALUES (?, ?, 'web_start', 1) ON CONFLICT(group_id, day, kind) DO UPDATE SET n = n + 1 RETURNING n`)
+      .bind(key, today())
+      .first<{ n: number }>();
+    return (row?.n ?? 1) <= WEB_STARTS_PER_DAY;
   }
 
   // ---------- groups ----------

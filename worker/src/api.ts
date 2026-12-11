@@ -3,7 +3,7 @@ import { pickLang, type GroupState } from "../../shared/types";
 import { categoryEmoji } from "../../shared/categories";
 import { FX_CURRENCIES, PLUS_PERIOD_SECONDS, PLUS_PRICES, TIP_AMOUNTS } from "../../shared/plus";
 import { readReceipt } from "./receipt";
-import { validateInitData, type InitData } from "./auth";
+import { isWebUser, validateInitData, type InitData } from "./auth";
 import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
 import { HttpError, Service } from "./service";
@@ -15,10 +15,6 @@ const json = (data: unknown, status = 200) =>
 
 export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot): Promise<Response> {
   const url = new URL(req.url);
-  const auth = req.headers.get("authorization") ?? "";
-  const init = auth.startsWith("tma ") ? await validateInitData(auth.slice(4), env.BOT_TOKEN) : null;
-  if (!init) return json({ error: "unauthorized" }, 401);
-
   let body: Record<string, unknown> = {};
   if (req.method !== "GET") {
     try {
@@ -29,6 +25,13 @@ export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot):
   }
 
   try {
+    // Pari from a plain browser: these two need no identity yet.
+    if (url.pathname.startsWith("/api/web/")) {
+      const res = await webPublic(req, url.pathname.slice(8), body, svc);
+      if (res) return res;
+    }
+    const init = await authenticate(req, env, svc);
+    if (!init) return json({ error: "unauthorized" }, 401);
     return await route(req.method, url.pathname.replace(/^\/api/, ""), init, body, env, svc, bot);
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.code }, e.status);
@@ -37,9 +40,59 @@ export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot):
   }
 }
 
+
+/** Telegram users send the Mini App's signed launch data; browser users send their secret. */
+async function authenticate(req: Request, env: Env, svc: Service): Promise<InitData | null> {
+  const auth = req.headers.get("authorization") ?? "";
+  if (auth.startsWith("tma ")) return validateInitData(auth.slice(4), env.BOT_TOKEN);
+  if (!auth.startsWith("web ")) return null;
+  const user = await svc.webUser(auth.slice(4).trim());
+  if (!user) return null;
+  // A browser opened on /c/<invite> carries that invite, like Telegram's start parameter.
+  const start = req.headers.get("x-pari-start");
+  return { user, chatInstance: null, chatType: null, startParam: start && /^g_[A-Za-z0-9_-]{6,32}$/.test(start) ? start : null, authDate: Math.floor(Date.now() / 1000) };
+}
+
+async function webPublic(req: Request, path: string, body: Record<string, unknown>, svc: Service): Promise<Response | null> {
+  const seg = path.split("/").filter(Boolean);
+  if (req.method === "GET" && seg[0] === "invite" && seg[1]) {
+    const info = await svc.inviteInfo(seg[1]);
+    return info ? json(info) : json({ error: "group" }, 404);
+  }
+  if (req.method === "POST" && seg[0] === "start") {
+    const lang = pickLang(typeof body.lang === "string" ? body.lang : undefined);
+    const invite = typeof body.invite === "string" ? body.invite : null;
+    const claim = typeof body.claim === "string" ? body.claim : null;
+    const info = invite ? await svc.inviteInfo(invite) : null;
+    if (invite && !info) throw new HttpError(404, "group");
+    let name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    if (claim) {
+      const m = info?.members.find((x) => x.id === claim);
+      if (!m) throw new HttpError(404, "member");
+      if (m.claimed) throw new HttpError(409, "claimed");
+      name = m.name;
+    }
+    if (!name) throw new HttpError(400, "name");
+    if (!(await svc.takeWebStart(req.headers.get("cf-connecting-ip") ?? "unknown"))) throw new HttpError(429, "too_many");
+    const { userId, token } = await svc.createWebUser(name, lang);
+    let group: string | null = null;
+    if (info) {
+      const init: InitData = { user: { id: userId, first_name: name, language_code: lang }, chatInstance: null, chatType: null, startParam: `g_${invite}`, authDate: 0 };
+      await svc.join(init, info.group, claim);
+      group = info.group;
+    }
+    return json({ token, group });
+  }
+  return null;
+}
+
 async function route(method: string, path: string, init: InitData, body: Record<string, unknown>, env: Env, svc: Service, bot: Bot): Promise<Response> {
   const uid = init.user.id;
   const seg = path.split("/").filter(Boolean);
+  // Stars and private messages from the bot exist only for Telegram accounts.
+  if (isWebUser(uid) && (path === "/tip" || path === "/me/dm" || (seg[0] === "groups" && seg[2] === "plus" && method === "POST"))) {
+    throw new HttpError(400, "telegram_only");
+  }
 
   if (method === "GET" && path === "/bootstrap") {
     const b = await svc.bootstrap(init);

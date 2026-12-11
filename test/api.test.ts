@@ -606,6 +606,92 @@ describe("supporters list", () => {
   });
 });
 
+async function web<T = any>(token: string | null, method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<{ status: number; data: T }> {
+  const req = new Request(`https://pari.test/api${path}`, {
+    method,
+    headers: { ...(token ? { authorization: `web ${token}` } : {}), "content-type": "application/json", "cf-connecting-ip": "203.0.113.7", ...extra },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const res = await handleApi(req, env, svc, bot);
+  return { status: res.status, data: (await res.json()) as T };
+}
+
+describe("Pari from a browser", () => {
+  it("lets someone with the link pick their name, then works like a normal member", async () => {
+    const gid = await setupGroup();
+    const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const giuliaSlot = st.members.find((m) => m.name === "Giulia")!.id;
+
+    // Without the invite code nothing leaks.
+    expect((await web(null, "GET", `/web/invite/nope-nope`)).status).toBe(404);
+    const info = (await web(null, "GET", `/web/invite/${st.invite}`)).data;
+    expect(info).toMatchObject({ group: gid, name: "Casa Monti", creator: "Marco" });
+    expect(info.members.map((m: { name: string; claimed: boolean }) => [m.name, m.claimed])).toEqual([["Marco", true], ["Giulia", false], ["Luca", false]]);
+    // No identity: the rest of the API stays closed.
+    expect((await web(null, "GET", "/bootstrap")).status).toBe(401);
+    expect((await web("x".repeat(30), "GET", "/bootstrap")).status).toBe(401);
+
+    const started = await web(null, "POST", "/web/start", { invite: st.invite, claim: giuliaSlot, lang: "it" });
+    expect(started.status).toBe(200);
+    const token = started.data.token as string;
+    expect(started.data.group).toBe(gid);
+    // Only the hash of the secret is stored.
+    const raw = await env.DB.prepare(`SELECT token_hash FROM web_sessions`).all<{ token_hash: string }>();
+    expect(raw.results.map((r) => r.token_hash)).not.toContain(token);
+
+    // The same slot can't be taken twice.
+    expect((await web(null, "POST", "/web/start", { invite: st.invite, claim: giuliaSlot, lang: "it" })).status).toBe(409);
+
+    const boot = await web<Bootstrap>(token, "GET", "/bootstrap", undefined, { "x-pari-start": `g_${st.invite}` });
+    expect(boot.status).toBe(200);
+    expect(boot.data.me.firstName).toBe("Giulia");
+    expect(boot.data.me.id).toBeLessThan(0);
+    expect(boot.data).toMatchObject({ openGroup: gid, needsJoin: false });
+    const mine = (await web<GroupState>(token, "GET", `/groups/${gid}`)).data;
+    expect(mine.members.find((m) => m.id === mine.myMemberId)!.name).toBe("Giulia");
+
+    // She adds an expense; the Telegram group notice names her without a broken Telegram link.
+    await api(marco, "PATCH", `/groups/${gid}`, { notify: true });
+    await env.DB.prepare(`UPDATE groups SET tg_chat_id = -100500, notify = 1 WHERE id = ?`).bind(gid).run();
+    const parts = mine.members.map((m) => ({ member: m.id, value: 1 }));
+    const added = await web(token, "POST", `/groups/${gid}/expenses`, { title: "Pizza", amount: 3000, payer: mine.myMemberId, mode: "equal", parts, date: today() });
+    expect(added.status).toBe(200);
+    const notice = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100500).map((c) => String(c.params.text)).join("\n");
+    expect(notice).toContain("Giulia");
+    expect(notice).not.toMatch(/tg:\/\/user\?id=-/);
+
+    // Stars and bot messages are Telegram-only.
+    expect((await web(token, "POST", "/tip", { stars: 50 })).data.error).toBe("telegram_only");
+    expect((await web(token, "POST", `/groups/${gid}/plus`, { plan: "month" })).data.error).toBe("telegram_only");
+    expect((await web(token, "POST", "/me/dm", { allowed: true })).data.error).toBe("telegram_only");
+  });
+
+  it("starts without a kitty, creates one, and someone new joins it with their own name", async () => {
+    const me = await web(null, "POST", "/web/start", { name: "  Emanuele  ", lang: "it" });
+    expect(me.status).toBe(200);
+    expect(me.data.group).toBeNull();
+    const created = await web<{ id: string }>(me.data.token, "POST", "/groups", { name: "Calcetto", currency: "EUR", members: [] });
+    const st = (await web<GroupState>(me.data.token, "GET", `/groups/${created.data.id}`)).data;
+    expect(st.members.map((m) => m.name)).toEqual(["Emanuele"]);
+
+    const anna = await web(null, "POST", "/web/start", { invite: st.invite, name: "Anna", lang: "en" });
+    const annaState = (await web<GroupState>(anna.data.token, "GET", `/groups/${created.data.id}`)).data;
+    expect(annaState.members.map((m) => m.name)).toEqual(["Emanuele", "Anna"]);
+    expect(annaState.myMemberId).not.toBeNull();
+
+    // A browser that only knows the group id, not the invite, can't join.
+    const eve = await web(null, "POST", "/web/start", { name: "Eve", lang: "it" });
+    expect((await web(eve.data.token, "POST", `/groups/${created.data.id}/join`, { claim: null })).status).toBe(403);
+    expect((await web(null, "POST", "/web/start", { lang: "it" })).status).toBe(400);
+  });
+
+  it("limits sign-ups from one network per day", async () => {
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await web(null, "POST", "/web/start", { name: `P${i}`, lang: "it" })).status;
+    expect(last).toBe(429);
+  });
+});
+
 describe("visual tutorial", () => {
   it("shows the cards in private, pages with buttons, and greets a group once", async () => {
     setGreetDelay(0);

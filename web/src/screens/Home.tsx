@@ -1,7 +1,7 @@
 import { useI18n } from "../i18n";
 import { money } from "../format";
 import { useStore } from "../store";
-import { haptic } from "../tg";
+import { haptic, insideTelegram } from "../tg";
 import { Icon, Logo, MainAction, Mascot, Section, Credits } from "../ui";
 import { TutorialCards } from "./Tutorial";
 
@@ -16,7 +16,7 @@ export function Home() {
         <div class="grow">
           <Logo height={30} />
         </div>
-        {groups.length > 0 && (
+        {groups.length > 0 && insideTelegram && (
           <button class="icon-btn" aria-label={t("tutorialOpen")} onClick={() => push({ name: "tutorial" })}>
             <Icon name="help" />
           </button>
@@ -31,9 +31,9 @@ export function Home() {
           <div class="section empty" style={{ paddingBottom: "8px" }}>
             <Mascot size={72} />
             <b>{t("homeEmpty")}</b>
-            <p>{t("homeEmptyBody")}</p>
+            <p>{t(insideTelegram ? "homeEmptyBody" : "webHomeEmptyBody")}</p>
           </div>
-          <TutorialCards compact />
+          {insideTelegram && <TutorialCards compact />}
         </>
       ) : (
         <Section head={t("homeTitle")}>
@@ -68,7 +68,7 @@ export function Home() {
         </Section>
       )}
 
-      <Section>
+      {insideTelegram && <Section>
         <div class="banner">
           <div class="ico">
             <Icon name="users" />
@@ -78,7 +78,7 @@ export function Home() {
             <p style={{ margin: 0 }}>{t("howBody")}</p>
           </div>
         </div>
-      </Section>
+      </Section>}
 
       <Credits />
 

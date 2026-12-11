@@ -1,0 +1,154 @@
+// First visit from a plain browser: pick your name in the kitty you were invited to, or just say who you are.
+import { useEffect, useState } from "preact/hooks";
+import type { WebInvite } from "../../../shared/types";
+import { api, ApiError } from "../api";
+import { useI18n, type T } from "../i18n";
+import { Avatar, Mascot, Section } from "../ui";
+import { setWebToken } from "../web";
+
+const NEW = "__new__";
+
+function errorText(e: unknown, t: T): string {
+  if (e instanceof ApiError && e.code === "too_many") return t("webTooMany");
+  if (e instanceof ApiError && e.code === "claimed") return t("webClaimed");
+  return t("error");
+}
+
+/** Signs this browser in, then reloads the app as that person. */
+function useStart(onDone: () => void) {
+  const { t, lang } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const start = async (b: { name?: string; invite?: string; claim?: string }) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const { token } = await api.webStart({ ...b, lang });
+      setWebToken(token);
+      onDone();
+    } catch (e) {
+      setErr(errorText(e, t));
+      setBusy(false);
+    }
+  };
+  return { busy, err, start };
+}
+
+function TelegramHint() {
+  const { t } = useI18n();
+  return (
+    <p class="center muted" style={{ fontSize: "14px", margin: "18px 8px 0" }}>
+      {t("webTelegramHint")}{" "}
+      <a href="https://t.me/PariCassaBot" style={{ color: "var(--link)", fontWeight: 600 }}>
+        @PariCassaBot
+      </a>
+    </p>
+  );
+}
+
+export function WebWelcome({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState("");
+  const { busy, err, start } = useStart(onDone);
+  const go = () => name.trim() && start({ name: name.trim() });
+
+  return (
+    <div class="screen">
+      <div class="section">
+        <div class="center" style={{ padding: "22px 18px 8px" }}>
+          <Mascot size={84} />
+          <h1 style={{ margin: "8px 0 4px" }}>Pari</h1>
+          <p class="muted" style={{ margin: 0 }}>{t("webWelcomeBody")}</p>
+        </div>
+        <div class="field" style={{ marginTop: "10px" }}>
+          <label for="web-name">{t("webYourName")}</label>
+          <input id="web-name" value={name} maxLength={40} autoComplete="given-name" placeholder={t("webNamePh")} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
+        </div>
+      </div>
+      <div class="section-foot" style={{ marginTop: "-6px" }}>{t("webNoAccount")}</div>
+      {err && <p class="err center">{err}</p>}
+      <button class="btn primary block" disabled={busy || !name.trim()} onClick={go}>
+        {busy ? "…" : t("webStart")}
+      </button>
+      <TelegramHint />
+    </div>
+  );
+}
+
+export function WebJoin({ invite, onDone, onInvalid }: { invite: string; onDone: () => void; onInvalid: () => void }) {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<WebInvite | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [pick, setPick] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const { busy, err, start } = useStart(onDone);
+
+  useEffect(() => {
+    api.webInvite(invite).then(setInfo).catch(() => setMissing(true));
+  }, [invite]);
+
+  if (missing)
+    return (
+      <div class="screen center" style={{ paddingTop: "16vh" }}>
+        <Mascot size={90} />
+        <h1>{t("webBadLink")}</h1>
+        <p class="muted">{t("webBadLinkBody")}</p>
+        <button class="btn primary" onClick={onInvalid}>
+          {t("webStart")}
+        </button>
+      </div>
+    );
+  if (!info) return <div class="spinner" />;
+
+  const free = info.members.filter((m) => !m.claimed);
+  const chosen = info.members.find((m) => m.id === pick);
+  const go = () => {
+    if (pick === NEW) name.trim() && start({ invite, name: name.trim() });
+    else if (pick) start({ invite, claim: pick });
+  };
+  const label = pick === NEW ? (name.trim() ? t("webEnterAs", { name: name.trim() }) : t("webEnter")) : chosen ? t("webEnterAs", { name: chosen.name }) : t("webPickName");
+
+  return (
+    <div class="screen">
+      <div class="section">
+        <div class="center" style={{ padding: "20px 16px 16px" }}>
+          <Mascot size={76} />
+          <h1 style={{ margin: "8px 0 2px" }}>{info.name}</h1>
+          <p class="muted" style={{ margin: 0 }}>{info.creator ? t("webInvitedBy", { name: info.creator }) : t("webInvited")}</p>
+        </div>
+      </div>
+      <Section head={t("webWhoAreYou")}>
+        {info.members.map((m) => (
+          <button key={m.id} class={`row ${pick === m.id ? "picked" : ""}`} disabled={m.claimed || busy} onClick={() => setPick(m.id)}>
+            <Avatar member={{ id: m.id, name: m.name, photo: null, userId: m.claimed ? 1 : null }} />
+            <div class="grow">
+              <div class="title">{m.name}</div>
+              <div class="sub">{m.claimed ? t("webAlreadyIn") : t("webNotYet")}</div>
+            </div>
+            {!m.claimed && <span class={`btn sm ${pick === m.id ? "primary" : "soft"}`}>{t("webItsMe")}</span>}
+          </button>
+        ))}
+        <button class={`row ${pick === NEW ? "picked" : ""}`} disabled={busy} onClick={() => setPick(NEW)}>
+          <div class="avatar ghost">＋</div>
+          <div class="grow">
+            <div class="title" style={{ color: "var(--link)" }}>{free.length ? t("webNotListed") : t("webNewHere")}</div>
+          </div>
+        </button>
+        {pick === NEW && (
+          <div class="field">
+            <label for="web-name">{t("webYourName")}</label>
+            <input id="web-name" value={name} maxLength={40} autoFocus autoComplete="given-name" placeholder={t("webNamePh")} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
+          </div>
+        )}
+      </Section>
+      <div class="section-foot" style={{ marginTop: "-6px" }}>{t("webNoAccount")}</div>
+      {err && <p class="err center">{err}</p>}
+      <div class="fab-wrap">
+        <button class="btn primary" disabled={busy || !pick || (pick === NEW && !name.trim())} onClick={go}>
+          {busy ? "…" : label}
+        </button>
+      </div>
+      <TelegramHint />
+    </div>
+  );
+}
