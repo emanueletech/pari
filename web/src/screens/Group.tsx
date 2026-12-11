@@ -105,6 +105,9 @@ export function Group({ id }: { id: string }) {
         <div class="grow">
           <h2>{st.name}</h2>
         </div>
+        <button class="icon-btn" aria-label={t("tutorialOpen")} onClick={() => push({ name: "tutorial" })}>
+          <Icon name="help" />
+        </button>
         <button class="icon-btn" aria-label={t("history")} onClick={() => push({ name: "history", id })}>
           <Icon name="history" />
         </button>

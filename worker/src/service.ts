@@ -320,6 +320,26 @@ export class Service {
     return r.meta.changes > 0;
   }
 
+  async markGreeted(chatId: number): Promise<void> {
+    await this.db
+      .prepare(`INSERT INTO chat_greeted (chat_id) VALUES (?) ON CONFLICT(chat_id) DO UPDATE SET at = datetime('now')`)
+      .bind(chatId)
+      .run();
+  }
+
+  /** Greeted, or linked to a kitty, in the last couple of minutes. */
+  async recentlyGreeted(chatId: number): Promise<boolean> {
+    const g = await this.db.prepare(`SELECT 1 FROM chat_greeted WHERE chat_id = ? AND at > datetime('now', '-2 minutes')`).bind(chatId).first();
+    const l = await this.db.prepare(`SELECT 1 FROM groups WHERE tg_chat_id = ?`).bind(chatId).first();
+    return !!g || !!l;
+  }
+
+  /** True the first time a private chat starts the bot. */
+  async firstTutorial(chatId: number): Promise<boolean> {
+    const r = await this.db.prepare(`INSERT OR IGNORE INTO tutorial_seen (chat_id) VALUES (?)`).bind(chatId).run();
+    return r.meta.changes > 0;
+  }
+
   /** The bot left or was removed from a chat. */
   async forgetChat(chatId: number): Promise<void> {
     await this.db.batch([

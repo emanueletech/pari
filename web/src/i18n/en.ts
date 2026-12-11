@@ -258,6 +258,7 @@ export const en = {
   listingNoOpt: "Don't list me",
   seeSupporters: "See the supporters",
   createPeopleHint: "The others join on their own when they open the kitty from the group or your invite. Add here only people you want in expenses right away.",
+  tutorialOpen: "How it works",
 };
 
 export type Dict = typeof en;

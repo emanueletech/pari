@@ -7,6 +7,7 @@ import type { ChatRef, Service } from "./service";
 import { Bot, escapeHtml, TelegramError } from "./telegram";
 import { LOCALES, TEXTS, type BotTexts } from "./texts";
 import { CREDITS } from "../../shared/credits";
+import { TUTORIAL, TUTORIAL_STEPS } from "../../shared/tutorial";
 
 export function openLink(env: Env, startParam = "open"): string {
   return `https://t.me/${env.BOT_USERNAME}?startapp=${startParam}`;
@@ -32,8 +33,9 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
     const language_code = lang ?? undefined;
     await bot.call("setMyShortDescription", { short_description: t.shortDescription, language_code });
     await bot.call("setMyDescription", { description: t.description, language_code });
-    await bot.call("setMyCommands", { commands: [{ command: "start", description: t.cmdStart }], scope: { type: "all_private_chats" }, language_code });
-    await bot.call("setMyCommands", { commands: [{ command: "pari", description: t.cmdPari }], scope: { type: "all_group_chats" }, language_code });
+    const help = { command: lang === "it" ? "aiuto" : "help", description: TUTORIAL[lang ?? "en"].help };
+    await bot.call("setMyCommands", { commands: [{ command: "start", description: t.cmdStart }, help], scope: { type: "all_private_chats" }, language_code });
+    await bot.call("setMyCommands", { commands: [{ command: "pari", description: t.cmdPari }, help], scope: { type: "all_group_chats" }, language_code });
   }
   done.push("texts");
   await bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Pari", web_app: { url: env.APP_URL } } });
@@ -70,8 +72,9 @@ interface Update {
     };
   };
   my_chat_member?: {
-    chat: { id: number; type: string };
-    from?: { id: number; first_name: string; is_bot?: boolean };
+    chat: { id: number; type: string; title?: string };
+    from?: { id: number; first_name: string; is_bot?: boolean; language_code?: string };
+    old_chat_member?: { status: string };
     new_chat_member: { status: string };
   };
   callback_query?: {
@@ -99,8 +102,16 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
   if (update.my_chat_member) {
     const u = update.my_chat_member;
     const st = u.new_chat_member.status;
-    if (st === "left" || st === "kicked") await svc.forgetChat(u.chat.id);
-    else if (u.from && !u.from.is_bot && u.chat.type !== "private") await svc.rememberChatUser(u.chat.id, u.from.id, u.from.first_name);
+    if (st === "left" || st === "kicked") return svc.forgetChat(u.chat.id);
+    if (u.chat.type === "private" || !u.from || u.from.is_bot) return;
+    await svc.rememberChatUser(u.chat.id, u.from.id, u.from.first_name);
+    const was = u.old_chat_member?.status;
+    if (was && was !== "left" && was !== "kicked") return; // only when the bot has just arrived
+    // Added by hand: welcome the group with the "create the kitty" card. When it was added from the
+    // app, "/start g_…" links a kitty and answers instead, so wait a moment and stay quiet then.
+    await new Promise((r) => setTimeout(r, greetDelay));
+    if (await svc.recentlyGreeted(u.chat.id)) return;
+    await sendGroupOpen(env, bot, svc, u.chat.id, (u.chat as { title?: string }).title ?? null, pickLang(u.from.language_code));
     return;
   }
 
@@ -109,6 +120,13 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const q = update.callback_query;
     const t = TEXTS[pickLang(q.from.language_code)];
     let text = t.claimFailed;
+    if (q.data?.startsWith("tut:") && q.message) {
+      const step = Number(q.data.slice(4));
+      const mid = (q.message as { message_id?: number }).message_id;
+      if (step >= 1 && step <= TUTORIAL_STEPS && mid) await sendTutorial(env, bot, q.message.chat.id, pickLang(q.from.language_code), step, mid);
+      await bot.call("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
+      return;
+    }
     if (q.data?.startsWith("pub:") && q.message) {
       const choice = q.data.slice(4);
       if (choice === "username" || choice === "name" || choice === "no") {
@@ -186,17 +204,23 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const t = TEXTS[lang];
     const [first, payload = ""] = m.text!.trim().split(/\s+/);
     const cmd = first.toLowerCase().replace(`@${env.BOT_USERNAME.toLowerCase()}`, "");
-    if (m.chat.type === "private" && cmd === "/start") {
+    if (cmd === "/aiuto" || cmd === "/help") {
+      await sendTutorial(env, bot, m.chat.id, lang, 1);
+      if (m.chat.type !== "private") await tidy(env, bot, svc, m, lang);
+    } else if (m.chat.type === "private" && cmd === "/start") {
       // The credits line is required by NOTICE (AGPL 7(b)).
       await bot.tryMessage(m.chat.id, `${t.welcome(escapeHtml(m.from?.first_name ?? ""))}\n\n${t.credits(CREDITS.author, CREDITS.url)}`, {
         link_preview_options: { is_disabled: true },
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });
+      // First time: the visual tutorial, one card at a time.
+      if (await svc.firstTutorial(m.chat.id)) await sendTutorial(env, bot, m.chat.id, lang, 1);
     } else if (m.chat.type !== "private" && cmd === "/start" && payload === "admin") {
       // Sent by Telegram after "Rendimi amministratore": nothing to answer, just tidy up.
       await tidy(env, bot, svc, m, lang);
     } else if (m.chat.type !== "private" && cmd === "/start" && payload.startsWith("g_") && m.from) {
       // The bot was just added from the app ("Avvisi nel gruppo"): link that kitty to this chat.
+      await svc.markGreeted(m.chat.id);
       const chat: ChatRef = { chatId: m.chat.id, title: m.chat.title ?? null, lang };
       const linked = await svc.linkChatByInvite(payload.slice(2), m.from.id, chat);
       if (linked) await bot.tryMessage(m.chat.id, t.chatLinked(escapeHtml(linked.name)), openKeyboard(env, lang, payload.slice(2)));
@@ -204,10 +228,7 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
       await tidy(env, bot, svc, m, lang);
     } else if (m.chat.type !== "private" && (cmd === "/pari" || cmd === "/start")) {
       // The button carries this chat's token: the kitty opened from it will post its news here.
-      const token = await svc.chatToken(m.chat.id, m.chat.title ?? null, lang);
-      await bot.tryMessage(m.chat.id, t.groupOpen, {
-        reply_markup: { inline_keyboard: [[{ text: t.openButton, url: openLink(env, `l_${token}`) }]] },
-      });
+      await sendGroupOpen(env, bot, svc, m.chat.id, m.chat.title ?? null, lang);
       await tidy(env, bot, svc, m, lang);
     }
     return;
@@ -382,4 +403,53 @@ export function mention(name: string, userId: number | null, username: string | 
   if (username) return `@${escapeHtml(username)}`;
   if (userId) return `<a href="tg://user?id=${userId}">${escapeHtml(name)}</a>`;
   return escapeHtml(name);
+}
+
+// ---------- visual tutorial ----------
+
+let greetDelay = 4000;
+/** Tests skip the pause before greeting a group. */
+export function setGreetDelay(ms: number): void {
+  greetDelay = ms;
+}
+
+/** The picture of a tutorial step, served by this Worker in the user's language. */
+export function tutorialImage(env: Env, lang: Lang, step: number): string {
+  return `${env.APP_URL}/tutorial/${lang}/step${step}.jpg`;
+}
+
+/** Sends tutorial card `step`, or turns an existing card message into it. */
+export async function sendTutorial(env: Env, bot: Bot, chatId: number, lang: Lang, step: number, editMessageId?: number): Promise<void> {
+  const tt = TUTORIAL[lang];
+  const s = tt.steps[step - 1];
+  const caption = `<b>${step}/${TUTORIAL_STEPS} · ${escapeHtml(s.title)}</b>\n${escapeHtml(s.text)}`;
+  const nav = [
+    ...(step > 1 ? [{ text: tt.back, callback_data: `tut:${step - 1}` }] : []),
+    ...(step < TUTORIAL_STEPS ? [{ text: tt.next, callback_data: `tut:${step + 1}` }] : []),
+  ];
+  const keyboard = [
+    nav,
+    ...(step >= 2 ? [[{ text: tt.addToGroup, url: `https://t.me/${env.BOT_USERNAME}?startgroup=new&admin=delete_messages` }]] : []),
+  ];
+  const media = tutorialImage(env, lang, step);
+  if (editMessageId) {
+    await bot
+      .call("editMessageMedia", { chat_id: chatId, message_id: editMessageId, media: { type: "photo", media, caption, parse_mode: "HTML" }, reply_markup: { inline_keyboard: keyboard } })
+      .catch(() => {});
+  } else {
+    await bot.call("sendPhoto", { chat_id: chatId, photo: media, caption, parse_mode: "HTML", reply_markup: { inline_keyboard: keyboard } }).catch((e) => console.error("tutorial", e));
+  }
+}
+
+/** The "open this group's kitty" card: step 3 of the tutorial with the button that links the kitty. */
+async function sendGroupOpen(env: Env, bot: Bot, svc: Service, chatId: number, title: string | null, lang: Lang): Promise<void> {
+  const t = TEXTS[lang];
+  const token = await svc.chatToken(chatId, title, lang);
+  await svc.markGreeted(chatId);
+  const keyboard = { inline_keyboard: [[{ text: t.openButton, url: openLink(env, `l_${token}`) }]] };
+  try {
+    await bot.call("sendPhoto", { chat_id: chatId, photo: tutorialImage(env, lang, 3), caption: t.groupOpen, parse_mode: "HTML", reply_markup: keyboard });
+  } catch {
+    await bot.tryMessage(chatId, t.groupOpen, { reply_markup: keyboard });
+  }
 }

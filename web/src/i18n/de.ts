@@ -260,4 +260,5 @@ export const de: Dict = {
   listingNoOpt: "Nicht erscheinen",
   seeSupporters: "Unterstützer ansehen",
   createPeopleHint: "Die anderen kommen von selbst dazu, wenn sie die Kasse aus der Gruppe oder über deine Einladung öffnen. Trag hier nur ein, wen du sofort in Ausgaben brauchst.",
+  tutorialOpen: "So funktioniert's",
 };

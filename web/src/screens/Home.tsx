@@ -3,6 +3,7 @@ import { money } from "../format";
 import { useStore } from "../store";
 import { haptic } from "../tg";
 import { Icon, Logo, MainAction, Mascot, Section, Credits } from "../ui";
+import { TutorialCards } from "./Tutorial";
 
 export function Home() {
   const { t, locale } = useI18n();
@@ -15,17 +16,25 @@ export function Home() {
         <div class="grow">
           <Logo height={30} />
         </div>
+        {groups.length > 0 && (
+          <button class="icon-btn" aria-label={t("tutorialOpen")} onClick={() => push({ name: "tutorial" })}>
+            <Icon name="help" />
+          </button>
+        )}
         <button class="icon-btn" aria-label={t("settings")} onClick={() => push({ name: "settings" })}>
           <Icon name="gear" />
         </button>
       </div>
 
       {groups.length === 0 ? (
-        <div class="section empty">
-          <Mascot />
-          <b>{t("homeEmpty")}</b>
-          <p>{t("homeEmptyBody")}</p>
-        </div>
+        <>
+          <div class="section empty" style={{ paddingBottom: "8px" }}>
+            <Mascot size={72} />
+            <b>{t("homeEmpty")}</b>
+            <p>{t("homeEmptyBody")}</p>
+          </div>
+          <TutorialCards compact />
+        </>
       ) : (
         <Section head={t("homeTitle")}>
           {groups.map((g) => (

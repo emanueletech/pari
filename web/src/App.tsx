@@ -9,6 +9,7 @@ import { History } from "./screens/History";
 import { Home } from "./screens/Home";
 import { Join } from "./screens/Join";
 import { Settings } from "./screens/Settings";
+import { Tutorial } from "./screens/Tutorial";
 import { Settle } from "./screens/Settle";
 import { StoreProvider, useStore, type View } from "./store";
 import { insideTelegram, tg } from "./tg";
@@ -64,6 +65,9 @@ function Router() {
       break;
     case "settings":
       screen = <Settings id={view.id} />;
+      break;
+    case "tutorial":
+      screen = <Tutorial />;
       break;
   }
   return (

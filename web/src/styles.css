@@ -245,3 +245,18 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .cur-wrap { display: inline-flex; align-items: center; gap: 2px; color: var(--hint); font: 700 16px var(--brand-font); }
 .stack .avatar.supporter { z-index: 1; }
 .link-btn { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--link); }
+
+/* visual tutorial */
+.tutorial { margin: 0 0 16px; }
+.tut-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 0; border-radius: 18px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tut-strip::-webkit-scrollbar { display: none; }
+.tut-card { flex: 0 0 100%; scroll-snap-align: center; margin: 0; background: var(--card); border-radius: 18px; overflow: hidden; }
+.tut-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #1FA37A; }
+.tut-card figcaption { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; line-height: 1.35; color: var(--sub); }
+.tut-card figcaption b { color: var(--text); font-size: 16px; }
+.tutorial.compact .tut-card figcaption { display: none; }
+.tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.tut-nav .btn[disabled] { opacity: .35; }
+.tut-dots { display: flex; gap: 6px; }
+.tut-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--hint) 45%, transparent); }
+.tut-dots button.on { width: 20px; border-radius: 4px; background: var(--accent); }

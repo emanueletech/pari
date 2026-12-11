@@ -179,6 +179,11 @@ export const MIGRATIONS: string[][] = [
     // Public supporters list: null = not asked yet, 'username' | 'name' = listed that way, 'no' = hidden.
     `ALTER TABLE users ADD COLUMN listing TEXT`,
   ],
+  [
+    // When the bot last greeted a group, and private chats that already saw the tutorial.
+    `CREATE TABLE IF NOT EXISTS chat_greeted (chat_id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    `CREATE TABLE IF NOT EXISTS tutorial_seen (chat_id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT (datetime('now')))`,
+  ],
 ];
 
 let migrated = false;

@@ -260,4 +260,5 @@ export const fr: Dict = {
   listingNoOpt: "Ne pas apparaître",
   seeSupporters: "Voir les soutiens",
   createPeopleHint: "Les autres rejoignent tout seuls en ouvrant la cagnotte depuis le groupe ou ton invitation. Ajoute ici seulement ceux que tu veux mettre dans les dépenses tout de suite.",
+  tutorialOpen: "Comment ça marche",
 };

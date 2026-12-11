@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Bootstrap, GroupState } from "../shared/types";
 import { handleApi } from "../worker/src/api";
 import { signInitData } from "../worker/src/auth";
-import { handleUpdate } from "../worker/src/bot";
+import { handleUpdate, setGreetDelay } from "../worker/src/bot";
 import type { Env } from "../worker/src/env";
 import worker, { runDaily } from "../worker/src/index";
 import { migrate, resetMigrationFlag } from "../worker/src/schema";
@@ -239,7 +239,7 @@ describe("bot", () => {
     expect(calls[0].method).toBe("sendMessage");
     expect(String(calls[0].params.text)).toContain("Hola");
     await handleUpdate(env, bot, svc, { inline_query: { id: "q", from: { id: 5, first_name: "Ann" }, query: "" } });
-    expect(calls[1].method).toBe("answerInlineQuery");
+    expect(calls.at(-1)!.method).toBe("answerInlineQuery");
   });
 });
 
@@ -603,6 +603,41 @@ describe("supporters list", () => {
     // The choice can be changed from the app.
     const me = (await api<{ listing: string; starsGiven: number }>({ id: 21, name: "Anna" }, "PUT", "/me", { listing: "no" })).data;
     expect(me).toMatchObject({ listing: "no", starsGiven: 1000 });
+  });
+});
+
+describe("visual tutorial", () => {
+  it("shows the cards in private, pages with buttons, and greets a group once", async () => {
+    setGreetDelay(0);
+    const start = (text: string) => handleUpdate(env, bot, svc, { message: { message_id: 3, chat: { id: 1, type: "private" }, from: { id: 1, first_name: "Marco", language_code: "de" }, text } });
+    await start("/start");
+    const photo = calls.find((c) => c.method === "sendPhoto")!.params;
+    expect(photo.photo).toBe("https://pari.test/tutorial/de/step1.jpg");
+    expect(String(photo.caption)).toContain("1/4 · Die Gruppe");
+    expect((photo.reply_markup as { inline_keyboard: { callback_data?: string }[][] }).inline_keyboard[0].map((b) => b.callback_data)).toEqual(["tut:2"]);
+    // Only the first /start shows it; /help always does.
+    await start("/start");
+    expect(calls.filter((c) => c.method === "sendPhoto")).toHaveLength(1);
+    await start("/help");
+    expect(calls.filter((c) => c.method === "sendPhoto")).toHaveLength(2);
+
+    await handleUpdate(env, bot, svc, { callback_query: { id: "cb", from: { id: 1, first_name: "Marco", language_code: "de" }, data: "tut:4", message: { chat: { id: 1 }, message_id: 9 } } });
+    const edit = calls.find((c) => c.method === "editMessageMedia")!.params;
+    expect((edit.media as { media: string }).media).toBe("https://pari.test/tutorial/de/step4.jpg");
+    const rows = (edit.reply_markup as { inline_keyboard: { text: string; callback_data?: string; url?: string }[][] }).inline_keyboard;
+    expect(rows[0].map((b) => b.callback_data)).toEqual(["tut:3"]);
+    expect(rows[1][0].url).toBe("https://t.me/PariCassaBot?startgroup=new&admin=delete_messages");
+
+    // Added to a group by hand: one welcome card with the button that links the kitty.
+    const added = () =>
+      handleUpdate(env, bot, svc, { my_chat_member: { chat: { id: -900, type: "supergroup", title: "Viaggio" }, from: { id: 1, first_name: "Marco", language_code: "it" }, old_chat_member: { status: "left" }, new_chat_member: { status: "member" } } });
+    await added();
+    const welcome = calls.filter((c) => c.method === "sendPhoto" && c.params.chat_id === -900);
+    expect(welcome).toHaveLength(1);
+    expect(welcome[0].params.photo).toBe("https://pari.test/tutorial/it/step3.jpg");
+    expect(String((welcome[0].params.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0][0].url)).toContain("startapp=l_");
+    await added();
+    expect(calls.filter((c) => c.method === "sendPhoto" && c.params.chat_id === -900)).toHaveLength(1);
   });
 });
 
