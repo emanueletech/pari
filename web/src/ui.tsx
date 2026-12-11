@@ -1,9 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { CREDITS } from "../../shared/credits";
 import type { Member } from "../../shared/types";
+import { useI18n } from "./i18n";
 import { hueFor, initials } from "./format";
-import { hasNativeMainButton, haptic, tg } from "./tg";
+import { hasNativeMainButton, haptic, openLink, tg } from "./tg";
 
 // ---------- icons (inline, stroke-based) ----------
 const paths: Record<string, string> = {
@@ -49,6 +51,22 @@ export function Mascot({ size = 92 }: { size?: number }) {
       <path d="M266 346 Q320 346 374 346 Q368 408 320 408 Q272 408 266 346 Z" fill="#3A2A12" />
       <path d="M292 392 Q320 376 348 392 Q340 406 320 406 Q300 406 292 392 Z" fill="#F0705A" />
     </svg>
+  );
+}
+
+// ---------- credits (required by NOTICE, AGPL 7(b)) ----------
+export function Credits() {
+  const { t } = useI18n();
+  return (
+    <div class="credits">
+      <button class="link" onClick={() => openLink(CREDITS.url)}>
+        {t("creditsBy", { author: CREDITS.author })}
+      </button>
+      <span aria-hidden="true"> · </span>
+      <button class="link" onClick={() => openLink(CREDITS.source)}>
+        {t("creditsSource")}
+      </button>
+    </div>
   );
 }
 

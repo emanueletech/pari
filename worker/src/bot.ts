@@ -6,6 +6,7 @@ import type { Env } from "./env";
 import type { ChatRef, Service } from "./service";
 import { Bot, escapeHtml, TelegramError } from "./telegram";
 import { LOCALES, TEXTS, type BotTexts } from "./texts";
+import { CREDITS } from "../../shared/credits";
 
 export function openLink(env: Env, startParam = "open"): string {
   return `https://t.me/${env.BOT_USERNAME}?startapp=${startParam}`;
@@ -94,7 +95,9 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const [first, payload = ""] = m.text!.trim().split(/\s+/);
     const cmd = first.toLowerCase().replace(`@${env.BOT_USERNAME.toLowerCase()}`, "");
     if (m.chat.type === "private" && cmd === "/start") {
-      await bot.tryMessage(m.chat.id, t.welcome(escapeHtml(m.from?.first_name ?? "")), {
+      // The credits line is required by NOTICE (AGPL 7(b)).
+      await bot.tryMessage(m.chat.id, `${t.welcome(escapeHtml(m.from?.first_name ?? ""))}\n\n${t.credits(CREDITS.author, CREDITS.url)}`, {
+        link_preview_options: { is_disabled: true },
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });
     } else if (m.chat.type !== "private" && cmd === "/start" && payload.startsWith("g_") && m.from) {

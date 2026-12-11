@@ -217,4 +217,6 @@ export const fr: Dict = {
   thisMonthBy: "Ce mois-ci",
   showAll: "Toutes",
   noneInCategory: "Aucune dépense avec cette étiquette",
+  creditsBy: "Pari · créé par {author}",
+  creditsSource: "Code source",
 };

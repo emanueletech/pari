@@ -217,4 +217,6 @@ export const de: Dict = {
   thisMonthBy: "Diesen Monat",
   showAll: "Alle",
   noneInCategory: "Keine Ausgaben mit diesem Etikett",
+  creditsBy: "Pari · erstellt von {author}",
+  creditsSource: "Quellcode",
 };

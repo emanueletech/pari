@@ -2,7 +2,7 @@ import { useI18n } from "../i18n";
 import { money } from "../format";
 import { useStore } from "../store";
 import { haptic } from "../tg";
-import { Icon, Logo, MainAction, Mascot, Section } from "../ui";
+import { Icon, Logo, MainAction, Mascot, Section, Credits } from "../ui";
 
 export function Home() {
   const { t, locale } = useI18n();
@@ -70,6 +70,8 @@ export function Home() {
           </div>
         </div>
       </Section>
+
+      <Credits />
 
       <MainAction text={t("newKitty")} onClick={() => push({ name: "create" })} />
     </div>

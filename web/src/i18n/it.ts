@@ -217,4 +217,6 @@ export const it: Dict = {
   thisMonthBy: "Questo mese",
   showAll: "Tutte",
   noneInCategory: "Nessuna spesa con questa etichetta",
+  creditsBy: "Pari · creato da {author}",
+  creditsSource: "Codice sorgente",
 };

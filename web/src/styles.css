@@ -219,3 +219,7 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .cat-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 18px; border: 0; font: inherit; font-size: 14px; color: var(--text); background: var(--card); }
 .cat-chip b { font-weight: 600; }
 .cat-chip.on { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* credits (NOTICE, AGPL 7(b)) */
+.credits { text-align: center; font-size: 13px; color: var(--hint); padding: 18px 16px 8px; }
+.credits .link { border: 0; background: none; padding: 4px 2px; font: inherit; color: var(--hint); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hint) 45%, transparent); text-underline-offset: 3px; }

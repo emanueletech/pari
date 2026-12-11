@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Pari: split group expenses inside Telegram. A Telegram Mini App on Cloudflare Workers + D1.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN NOTICE",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -7,7 +7,7 @@ import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
 import { confirm, haptic, openTelegramLink, requestWriteAccess } from "../tg";
-import { Avatar, Icon, MainAction, Section, Switch, useToast } from "../ui";
+import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
   const { t, locale } = useI18n();
@@ -224,6 +224,8 @@ export function Settings({ id }: { id?: string }) {
           {st.isOwner ? t("deleteKitty") : t("leaveKitty")}
         </button>
       )}
+
+      <Credits />
 
       <MainAction text={t("save")} onClick={save} loading={busy} />
     </div>

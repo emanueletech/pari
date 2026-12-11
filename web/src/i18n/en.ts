@@ -215,6 +215,8 @@ export const en = {
   thisMonthBy: "This month",
   showAll: "All",
   noneInCategory: "No expenses with this label",
+  creditsBy: "Pari · made by {author}",
+  creditsSource: "Source code",
 };
 
 export type Dict = typeof en;

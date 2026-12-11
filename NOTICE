@@ -1,0 +1,28 @@
+Pari
+Copyright (C) 2026 Emanuele Esposito (Emanuele Tech)
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3 only, as published by the
+Free Software Foundation, with the additional terms below. See LICENSE.
+
+ADDITIONAL TERMS (section 7(b) of the GNU AGPL v3)
+
+1. Attribution. Every copy and every modified version of this program that users
+   interact with, including over a network, must keep visible in its user interface
+   the author attribution shown by the original:
+
+       "Pari · creato da Emanuele Tech" (or its translation in the interface language)
+
+   with a working link to https://www.instagram.com/emanuele_tech, in the same places
+   as the original (the home screen and the settings screen) and with comparable
+   prominence. The bot's /start message must keep the line "Creato da Emanuele Tech"
+   (or its translation).
+
+2. The attribution may be removed or changed only with a separate written commercial
+   license from the author. Contact: emanuele_esposito@me.com
+
+Versions of this program published before 11 December 2026 were released under the
+MIT License; this notice applies to all later versions.
+
+The device frames in docs/screenshots are Apple Design Resources product bezels,
+used under Apple's terms, and are not covered by this license.

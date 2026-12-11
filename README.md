@@ -3,7 +3,7 @@
 # Pari
 
 [![CI](https://github.com/emanueletech/pari/actions/workflows/ci.yml/badge.svg)](https://github.com/emanueletech/pari/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-1FA37A)](LICENSE)
+[![License: AGPL-3.0 + attribution](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20attribution-1FA37A)](NOTICE)
 [![Telegram](https://img.shields.io/badge/Telegram-@PariCassaBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/PariCassaBot)
 
 **EN** · Pari keeps the shared kitty of a group inside Telegram: flatmates, couples, teams, trips. No sign-up and nothing to download.
@@ -88,4 +88,13 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Licenza / License
 
-MIT. See [LICENSE](LICENSE). The device frames in `docs/screenshots` belong to Apple and are excluded.
+GNU AGPL v3 with an attribution term: every copy, including hosted ones, must keep the
+"Pari · creato da Emanuele Tech" credits visible in the app and in the bot's /start message,
+and must publish its source. To remove the credits you need a [commercial license](COMMERCIAL.md).
+See [LICENSE](LICENSE) and [NOTICE](NOTICE). Versions before 11 December 2026 were MIT.
+The device frames in `docs/screenshots` belong to Apple and are excluded.
+
+GNU AGPL v3 con un termine di attribuzione: ogni copia, anche ospitata su un server, deve
+lasciare visibili i crediti "Pari · creato da Emanuele Tech" nell'app e nel messaggio /start
+del bot, e deve pubblicare il proprio codice. Per toglierli serve una
+[licenza commerciale](COMMERCIAL.md).
