@@ -175,6 +175,10 @@ export const MIGRATIONS: string[][] = [
       admin_hint_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
   ],
+  [
+    // Public supporters list: null = not asked yet, 'username' | 'name' = listed that way, 'no' = hidden.
+    `ALTER TABLE users ADD COLUMN listing TEXT`,
+  ],
 ];
 
 let migrated = false;

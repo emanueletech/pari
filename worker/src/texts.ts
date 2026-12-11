@@ -48,6 +48,11 @@ export interface BotTexts {
   claimTaken: string;
   claimAlready: string;
   claimFailed: string;
+  listingAsk: string;
+  listingUsername: (handle: string) => string;
+  listingName: (name: string) => string;
+  listingNo: string;
+  listingSaved: (choice: "username" | "name" | "no") => string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -108,6 +113,11 @@ const it: BotTexts = {
   claimTaken: "Questo nome è già collegato a qualcun altro",
   claimAlready: "Fai già parte di questa cassa",
   claimFailed: "Non riesco a collegarti: apri Pari e scegli il tuo nome",
+  listingAsk: "✨ Vuoi comparire nella pagina dei sostenitori di Pari (anche nel README su GitHub)? Gli importi non vengono mai mostrati.",
+  listingUsername: (h) => `Sì, come @${h}`,
+  listingName: (n) => `Sì, solo come ${n}`,
+  listingNo: "No, grazie",
+  listingSaved: (c) => (c === "no" ? "Ok, non comparirai. Puoi cambiare idea dalle Impostazioni." : "Fatto: comparirai tra i sostenitori. Puoi cambiare idea dalle Impostazioni."),
 };
 
 const en: BotTexts = {
@@ -159,6 +169,11 @@ const en: BotTexts = {
   claimTaken: "This name is already linked to someone else",
   claimAlready: "You are already in this kitty",
   claimFailed: "I can't link you: open Pari and pick your name",
+  listingAsk: "✨ Would you like to appear on Pari's supporters page (and in the README on GitHub)? Amounts are never shown.",
+  listingUsername: (h) => `Yes, as @${h}`,
+  listingName: (n) => `Yes, just as ${n}`,
+  listingNo: "No, thanks",
+  listingSaved: (c) => (c === "no" ? "OK, you won't be listed. You can change this in Settings." : "Done: you'll be listed among the supporters. You can change this in Settings."),
 };
 
 const es: BotTexts = {
@@ -210,6 +225,11 @@ const es: BotTexts = {
   claimTaken: "Este nombre ya está vinculado a otra persona",
   claimAlready: "Ya formas parte de este bote",
   claimFailed: "No puedo vincularte: abre Pari y elige tu nombre",
+  listingAsk: "✨ ¿Quieres aparecer en la página de mecenas de Pari (también en el README de GitHub)? Los importes nunca se muestran.",
+  listingUsername: (h) => `Sí, como @${h}`,
+  listingName: (n) => `Sí, solo como ${n}`,
+  listingNo: "No, gracias",
+  listingSaved: (c) => (c === "no" ? "Vale, no aparecerás. Puedes cambiarlo en Ajustes." : "Listo: aparecerás entre los mecenas. Puedes cambiarlo en Ajustes."),
 };
 
 const pt: BotTexts = {
@@ -261,6 +281,11 @@ const pt: BotTexts = {
   claimTaken: "Este nome já está ligado a outra pessoa",
   claimAlready: "Você já faz parte desta vaquinha",
   claimFailed: "Não consigo te ligar: abra o Pari e escolha seu nome",
+  listingAsk: "✨ Quer aparecer na página de apoiadores do Pari (também no README do GitHub)? Os valores nunca são mostrados.",
+  listingUsername: (h) => `Sim, como @${h}`,
+  listingName: (n) => `Sim, só como ${n}`,
+  listingNo: "Não, obrigado",
+  listingSaved: (c) => (c === "no" ? "Ok, você não vai aparecer. Pode mudar nos Ajustes." : "Pronto: você vai aparecer entre os apoiadores. Pode mudar nos Ajustes."),
 };
 
 const de: BotTexts = {
@@ -312,6 +337,11 @@ const de: BotTexts = {
   claimTaken: "Dieser Name ist schon mit jemand anderem verbunden",
   claimAlready: "Du bist schon in dieser Kasse",
   claimFailed: "Ich kann dich nicht verbinden: öffne Pari und wähle deinen Namen",
+  listingAsk: "✨ Möchtest du auf der Unterstützer-Seite von Pari erscheinen (auch im README auf GitHub)? Beträge werden nie gezeigt.",
+  listingUsername: (h) => `Ja, als @${h}`,
+  listingName: (n) => `Ja, nur als ${n}`,
+  listingNo: "Nein, danke",
+  listingSaved: (c) => (c === "no" ? "Ok, du erscheinst nicht. Du kannst es in den Einstellungen ändern." : "Erledigt: du erscheinst bei den Unterstützern. Du kannst es in den Einstellungen ändern."),
 };
 
 const fr: BotTexts = {
@@ -363,6 +393,11 @@ const fr: BotTexts = {
   claimTaken: "Ce nom est déjà lié à quelqu'un d'autre",
   claimAlready: "Tu fais déjà partie de cette cagnotte",
   claimFailed: "Je n'arrive pas à te lier : ouvre Pari et choisis ton nom",
+  listingAsk: "✨ Veux-tu apparaître sur la page des soutiens de Pari (aussi dans le README sur GitHub) ? Les montants ne sont jamais affichés.",
+  listingUsername: (h) => `Oui, en tant que @${h}`,
+  listingName: (n) => `Oui, seulement en tant que ${n}`,
+  listingNo: "Non, merci",
+  listingSaved: (c) => (c === "no" ? "D'accord, tu n'apparaîtras pas. Tu peux changer dans les Réglages." : "C'est fait : tu apparaîtras parmi les soutiens. Tu peux changer dans les Réglages."),
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };

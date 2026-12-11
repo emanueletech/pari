@@ -91,6 +91,14 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button (`/setup?photo` also sets the mascot as the bot's profile photo). The daily job uses `APP_URL` for its links.
 5. In @BotFather enable inline mode (`/setinline`) and set the same URL as the bot's main Mini App.
 
+## Sostenitori / Supporters
+
+<a href="https://pari.printzone3d.com/sostenitori"><img src="https://pari.printzone3d.com/supporters.svg" alt="Sostenitori di Pari" width="720"></a>
+
+Pari is free. If it helps you, buy it a coffee in Telegram Stars from **Settings → Buy Pari a coffee** in the app. Only supporters who choose to be listed appear here, and amounts are never shown.
+
+Pari è gratis. Se ti è utile, offrigli un caffè in Stelle da **Impostazioni → Offri un caffè a Pari**. Qui compare solo chi lo sceglie, e gli importi non vengono mai mostrati.
+
 ## Licenza / License
 
 GNU AGPL v3 with an attribution term: every copy, including hosted ones, must keep the

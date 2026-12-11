@@ -7,7 +7,7 @@ import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
 import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
-import { confirm, haptic, openInvoice, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, haptic, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
@@ -113,6 +113,15 @@ export function Settings({ id }: { id?: string }) {
       toast(t("tipThanks"));
     } catch {
       haptic.error();
+      toast(t("error"));
+    }
+  };
+
+  const setListing = async (listing: "username" | "name" | "no") => {
+    try {
+      setMe(await api.updateMe({ listing }));
+      haptic.select();
+    } catch {
       toast(t("error"));
     }
   };
@@ -315,6 +324,16 @@ export function Settings({ id }: { id?: string }) {
       <Section head={t("tipHead")} foot={t("tipFoot")}>
         <div class="pad">
         {me.supporter && <div class="plus-on">{t("tipThanks")}</div>}
+        {me.starsGiven > 0 && (
+          <div class="field" style={{ padding: "12px 0 0" }}>
+            <label for="listing">{t("listingLabel")}</label>
+            <select id="listing" value={me.listing ?? "no"} onChange={(e) => setListing(e.currentTarget.value as "username" | "name" | "no")}>
+              {me.username && <option value="username">{t("listingUser")}</option>}
+              <option value="name">{t("listingNameOpt")}</option>
+              <option value="no">{t("listingNoOpt")}</option>
+            </select>
+          </div>
+        )}
         <div class="btns" style={{ paddingTop: me.supporter ? "10px" : "0" }}>
           {TIP_AMOUNTS.map((n) => (
             <button key={n} class="btn soft sm" onClick={() => (haptic.tap(), tip(n))}>
@@ -322,6 +341,9 @@ export function Settings({ id }: { id?: string }) {
             </button>
           ))}
         </div>
+        <button class="link-btn" style={{ marginTop: "10px" }} onClick={() => openLink(`${location.origin}/sostenitori`)}>
+          {t("seeSupporters")} →
+        </button>
         </div>
       </Section>
 

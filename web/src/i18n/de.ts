@@ -254,4 +254,9 @@ export const de: Dict = {
   deleteLabelConfirm: "Das Etikett {name} löschen? Ausgaben damit bleiben ohne Etikett.",
   labelError: "Verwende ein einzelnes Emoji und gib einen Namen ein.",
   act_plus_activated: "{who} hat Pari Plus aktiviert ✨",
+  listingLabel: "Auf der Unterstützer-Seite",
+  listingUser: "Mit meinem @Benutzernamen",
+  listingNameOpt: "Nur mit Vornamen",
+  listingNoOpt: "Nicht erscheinen",
+  seeSupporters: "Unterstützer ansehen",
 };

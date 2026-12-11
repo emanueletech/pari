@@ -4,7 +4,7 @@ import { handleApi } from "../worker/src/api";
 import { signInitData } from "../worker/src/auth";
 import { handleUpdate } from "../worker/src/bot";
 import type { Env } from "../worker/src/env";
-import { runDaily } from "../worker/src/index";
+import worker, { runDaily } from "../worker/src/index";
 import { migrate, resetMigrationFlag } from "../worker/src/schema";
 import { Service, nextMonthDate, today } from "../worker/src/service";
 import { Bot } from "../worker/src/telegram";
@@ -547,6 +547,58 @@ describe("group mentions and tidy commands", () => {
     const next = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === -100).at(-1)!;
     expect(String(next.params.text)).toContain("@pietro_b 1,00");
     expect((next.params.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard).toHaveLength(1);
+  });
+});
+
+const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+
+describe("supporters list", () => {
+  it("asks once, lists only people who said yes, by tier, without amounts", async () => {
+    const pay = (id: number, name: string, payload: string, total: number, username?: string) =>
+      handleUpdate(env, bot, svc, {
+        message: {
+          message_id: 1,
+          chat: { id, type: "private" },
+          from: { id, first_name: name, language_code: "it", ...(username ? { username } : {}) },
+          successful_payment: { currency: "XTR", total_amount: total, invoice_payload: payload, telegram_payment_charge_id: `ch-${Math.random()}` },
+        },
+      });
+    const tap = (id: number, data: string) =>
+      handleUpdate(env, bot, svc, { callback_query: { id: "cb", from: { id, first_name: "x", language_code: "it" }, data, message: { chat: { id }, message_id: 5 } } });
+
+    await api({ id: 21, name: "Anna", username: "anna_t" }, "GET", "/bootstrap");
+    await pay(21, "Anna", "tip:21", 500, "anna_t");
+    await pay(21, "Anna", "tip:21", 500, "anna_t");
+    const asks = calls.filter((c) => c.method === "sendMessage" && String(c.params.text).includes("pagina dei sostenitori"));
+    expect(asks).toHaveLength(1);
+    const buttons = (asks[0].params.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] }).inline_keyboard.map((r) => r[0].callback_data);
+    expect(buttons).toEqual(["pub:username", "pub:name", "pub:no"]);
+    await tap(21, "pub:username");
+
+    await api({ id: 22, name: "Bruno" }, "GET", "/bootstrap");
+    await pay(22, "Bruno", "tip:22", 250);
+    await tap(22, "pub:name");
+    await api({ id: 23, name: "Carla" }, "GET", "/bootstrap");
+    await pay(23, "Carla", "tip:23", 100);
+    await tap(23, "pub:name");
+    await api({ id: 24, name: "Dario" }, "GET", "/bootstrap");
+    await pay(24, "Dario", "tip:24", 500);
+    await tap(24, "pub:no");
+
+    const res = await worker.fetch(new Request("https://pari.test/supporters.svg"), env, ctx);
+    const svg = await res.text();
+    expect(res.headers.get("content-type")).toContain("image/svg+xml");
+    expect(svg).toContain("DIAMANTE");
+    expect(svg).toContain("@anna_t");
+    expect(svg).toContain(">Bruno<");
+    expect(svg).not.toContain("Carla");
+    expect(svg).not.toContain("Dario");
+    expect(svg).toContain("e altri 2 sostenitori");
+    expect((await worker.fetch(new Request("https://pari.test/sostenitori"), env, ctx)).headers.get("content-type")).toContain("text/html");
+
+    // The choice can be changed from the app.
+    const me = (await api<{ listing: string; starsGiven: number }>({ id: 21, name: "Anna" }, "PUT", "/me", { listing: "no" })).data;
+    expect(me).toMatchObject({ listing: "no", starsGiven: 1000 });
   });
 });
 

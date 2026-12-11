@@ -252,6 +252,11 @@ export const en = {
   deleteLabelConfirm: "Delete the label {name}? Expenses using it will be left without a label.",
   labelError: "Use a single emoji and type a name.",
   act_plus_activated: "{who} turned on Pari Plus ✨",
+  listingLabel: "On the supporters page",
+  listingUser: "With my @username",
+  listingNameOpt: "With my first name only",
+  listingNoOpt: "Don't list me",
+  seeSupporters: "See the supporters",
 };
 
 export type Dict = typeof en;

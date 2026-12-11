@@ -56,7 +56,7 @@ interface Update {
   message?: {
     message_id?: number;
     chat: { id: number; type: string; title?: string };
-    from?: { id: number; first_name: string; language_code?: string; is_bot?: boolean };
+    from?: { id: number; first_name: string; language_code?: string; is_bot?: boolean; username?: string };
     text?: string;
     migrate_to_chat_id?: number;
     successful_payment?: {
@@ -78,7 +78,7 @@ interface Update {
     id: string;
     from: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean };
     data?: string;
-    message?: { chat: { id: number } };
+    message?: { chat: { id: number }; message_id?: number };
   };
   pre_checkout_query?: {
     id: string;
@@ -109,7 +109,15 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     const q = update.callback_query;
     const t = TEXTS[pickLang(q.from.language_code)];
     let text = t.claimFailed;
-    if (q.data?.startsWith("c:") && q.message && !q.from.is_bot) {
+    if (q.data?.startsWith("pub:") && q.message) {
+      const choice = q.data.slice(4);
+      if (choice === "username" || choice === "name" || choice === "no") {
+        await svc.setListing(q.from.id, choice);
+        text = t.listingSaved(choice);
+        const mid = (q.message as { message_id?: number }).message_id;
+        if (mid) await bot.call("editMessageText", { chat_id: q.message.chat.id, message_id: mid, text: `${t.listingAsk}\n\n✅ ${t.listingSaved(choice)}`, parse_mode: "HTML" }).catch(() => {});
+      }
+    } else if (q.data?.startsWith("c:") && q.message && !q.from.is_bot) {
       const r = await svc.claimFromChat(q.data.slice(2), q.message.chat.id, q.from);
       text = r.ok ? t.claimDone(r.name, r.group) : r.reason === "taken" ? t.claimTaken : r.reason === "member" ? t.claimAlready : t.claimFailed;
     }
@@ -145,13 +153,24 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     if (!done) return;
     if (done.kind === "tip") {
       await bot.tryMessage(m.chat.id, t.thanksTip);
-      return;
+    } else if (!done.renewal) {
+      const st = await svc.groupState(done.groupId, m.from!.id);
+      const until = done.plan === "forever" ? null : new Date(done.until).toLocaleDateString(lang, { day: "numeric", month: "long" });
+      await bot.tryMessage(m.chat.id, t.thanksPlus(escapeHtml(st.name), until), openKeyboard(env, lang, st.invite));
+      await notifyGroup(env, bot, svc, st, (tt) => tt.noticePlus(memberName(st, st.myMemberId ?? ""))).catch(() => false);
     }
-    if (done.renewal) return;
-    const st = await svc.groupState(done.groupId, m.from!.id);
-    const until = done.plan === "forever" ? null : new Date(done.until).toLocaleDateString(lang, { day: "numeric", month: "long" });
-    await bot.tryMessage(m.chat.id, t.thanksPlus(escapeHtml(st.name), until), openKeyboard(env, lang, st.invite));
-    await notifyGroup(env, bot, svc, st, (tt) => tt.noticePlus(memberName(st, st.myMemberId ?? ""))).catch(() => false);
+    // Once: ask whether to appear on the public supporters list (and how).
+    if (await svc.needsListingQuestion(m.from!.id)) {
+      // Hidden until they answer; asked only this once.
+      await svc.setListing(m.from!.id, "no");
+      const handle = (m.from as { username?: string }).username;
+      const choices = [
+        ...(handle ? [{ text: t.listingUsername(handle), callback_data: "pub:username" }] : []),
+        { text: t.listingName(m.from!.first_name), callback_data: "pub:name" },
+        { text: t.listingNo, callback_data: "pub:no" },
+      ];
+      await bot.tryMessage(m.chat.id, t.listingAsk, { reply_markup: { inline_keyboard: choices.map((c) => [c]) } });
+    }
     return;
   }
 

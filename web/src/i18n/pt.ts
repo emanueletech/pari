@@ -254,4 +254,9 @@ export const pt: Dict = {
   deleteLabelConfirm: "Excluir a etiqueta {name}? As despesas que a usam ficarão sem etiqueta.",
   labelError: "Use um único emoji e escreva um nome.",
   act_plus_activated: "{who} ativou o Pari Plus ✨",
+  listingLabel: "Na página de apoiadores",
+  listingUser: "Com meu @usuário",
+  listingNameOpt: "Só com meu nome",
+  listingNoOpt: "Não aparecer",
+  seeSupporters: "Ver os apoiadores",
 };

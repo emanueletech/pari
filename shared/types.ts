@@ -19,6 +19,11 @@ export interface Me {
   canDm: boolean;
   /** Left a tip in Stars */
   supporter: boolean;
+  username: string | null;
+  /** How they appear on the public supporters list ("no": hidden, null: not asked yet) */
+  listing: "username" | "name" | "no" | null;
+  /** Stars given in total (tips and Plus) */
+  starsGiven: number;
 }
 
 export interface GroupSummary {

@@ -23,7 +23,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   bootstrap: () => call<Bootstrap>("GET", "/bootstrap"),
-  updateMe: (b: Partial<Pick<Me, "paypal" | "revolut" | "iban" | "lang">>) => call<Me>("PUT", "/me", b),
+  updateMe: (b: Partial<Pick<Me, "paypal" | "revolut" | "iban" | "lang" | "listing">>) => call<Me>("PUT", "/me", b),
   setDm: (allowed: boolean) => call("POST", "/me/dm", { allowed }),
   createGroup: (b: { name: string; currency: string; members: string[]; people?: number[] }) => call<{ id: string }>("POST", "/groups", b),
   group: (id: string) => call<GroupState>("GET", `/groups/${id}`),

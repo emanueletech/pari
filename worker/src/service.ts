@@ -103,6 +103,9 @@ export class Service {
       iban: (r.iban as string) ?? null,
       canDm: r.can_dm === 1,
       supporter: r.supporter === 1,
+      username: (r.username as string) ?? null,
+      listing: (r.listing as Me["listing"]) ?? null,
+      starsGiven: ((await this.db.prepare(`SELECT COALESCE(SUM(amount), 0) AS n FROM star_payments WHERE user_id = ?`).bind(userId).first<{ n: number }>())?.n ?? 0) as number,
     };
   }
 
@@ -125,6 +128,11 @@ export class Service {
     if (revolut !== undefined) (sets.push("revolut = ?"), vals.push(revolut));
     if (iban !== undefined) (sets.push("iban = ?"), vals.push(iban));
     if (lang !== undefined) (sets.push("lang = ?", "lang_set = 1"), vals.push(lang));
+    if (body.listing !== undefined) {
+      if (body.listing !== "username" && body.listing !== "name" && body.listing !== "no") throw new HttpError(400, "listing");
+      sets.push("listing = ?");
+      vals.push(body.listing);
+    }
     if (sets.length) await this.db.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).bind(...vals, userId).run();
     return this.getMe(userId);
   }
@@ -715,6 +723,31 @@ export class Service {
     return { kind: "plus" as const, groupId: p.groupId, plan: p.plan, until, renewal: !!pay.recurring && before.active };
   }
 
+  /** Asks once, after a first payment, whether to appear on the public supporters list. */
+  async needsListingQuestion(userId: number): Promise<boolean> {
+    const r = await this.db.prepare(`SELECT listing FROM users WHERE id = ?`).bind(userId).first<{ listing: string | null }>();
+    return !!r && r.listing === null;
+  }
+
+  async setListing(userId: number, listing: "username" | "name" | "no"): Promise<void> {
+    await this.db.prepare(`UPDATE users SET listing = ? WHERE id = ?`).bind(listing, userId).run();
+  }
+
+  /** Everyone who gave Stars, biggest first; only people who said yes get a public name. */
+  async supporters(): Promise<{ tier: Tier; name: string | null }[]> {
+    const rows = await this.db
+      .prepare(
+        `SELECT u.first_name, u.username, u.listing, SUM(p.amount) AS total
+         FROM star_payments p JOIN users u ON u.id = p.user_id
+         GROUP BY p.user_id ORDER BY total DESC, MIN(p.created_at) LIMIT 500`,
+      )
+      .all<{ first_name: string; username: string | null; listing: string | null; total: number }>();
+    return rows.results.map((r) => ({
+      tier: tierOf(r.total),
+      name: r.listing === "username" ? (r.username ? `@${r.username}` : r.first_name) : r.listing === "name" ? r.first_name : null,
+    }));
+  }
+
   // ---------- the kitty's own labels (Plus) ----------
 
   async labels(groupId: string) {
@@ -972,4 +1005,10 @@ export function parsePayload(payload: string): Payload | null {
   if (p[0] === "plus" && p.length === 4 && (p[2] === "month" || p[2] === "forever") && /^\d+$/.test(p[3])) return { kind: "plus", groupId: p[1], plan: p[2], userId: Number(p[3]) };
   if (p[0] === "tip" && p.length === 2 && /^\d+$/.test(p[1])) return { kind: "tip", userId: Number(p[1]) };
   return null;
+}
+
+export type Tier = "diamond" | "gold" | "star";
+/** Stars given in total → tier on the supporters list. */
+export function tierOf(total: number): Tier {
+  return total >= 1000 ? "diamond" : total >= 250 ? "gold" : "star";
 }

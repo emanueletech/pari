@@ -244,3 +244,4 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .label-form input.nm { flex: 1; }
 .cur-wrap { display: inline-flex; align-items: center; gap: 2px; color: var(--hint); font: 700 16px var(--brand-font); }
 .stack .avatar.supporter { z-index: 1; }
+.link-btn { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--link); }

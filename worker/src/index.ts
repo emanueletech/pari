@@ -6,6 +6,7 @@ import type { Env } from "./env";
 import { migrate } from "./schema";
 import { Service, today } from "./service";
 import { Bot, escapeHtml } from "./telegram";
+import { supportersPage, supportersSvg } from "./supporters";
 import { TEXTS } from "./texts";
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -24,6 +25,16 @@ export default {
     // The Mini App lives wherever this Worker is served (workers.dev or a custom domain).
     const env: Env = { ...rawEnv, APP_URL: rawEnv.APP_URL || url.origin };
     const path = url.pathname;
+
+    // Public supporters list (only people who said yes; no amounts).
+    if (path === "/supporters.svg" || path === "/sostenitori" || path === "/supporters") {
+      await migrate(env.DB);
+      const svg = supportersSvg(await new Service(env.DB).supporters());
+      if (path === "/supporters.svg") {
+        return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS } });
+      }
+      return new Response(supportersPage(svg, env.BOT_USERNAME), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", ...SECURITY_HEADERS } });
+    }
 
     if (path.startsWith("/api/") || path === "/tg/webhook" || path === "/setup" || path === "/health") {
       if (!env.BOT_TOKEN) return new Response("BOT_TOKEN secret is missing", { status: 503 });
