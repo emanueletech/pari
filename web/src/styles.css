@@ -270,3 +270,21 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .row.platform { text-decoration: none; color: inherit; }
 .row.platform img { flex: none; display: block; }
 .row.platform .sub { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* WhatsApp button (official glyph beside the word) and the browser share sheet */
+/* Official green glyph, unmodified, on a neutral button (WhatsApp's brand rules forbid recolouring it). */
+.btn.wa { background: var(--card); color: var(--text); border: 1.5px solid color-mix(in srgb, var(--hint) 30%, transparent); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.linkish { border: 0; background: none; color: var(--link); font-size: 15px; padding: 6px; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; animation: fade .15s ease; }
+.sheet { width: 100%; max-width: 520px; background: var(--bg); border-radius: 20px 20px 0 0; padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.15); }
+.sheet-grab { width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--hint) 50%, transparent); margin: 0 auto 12px; }
+.sheet-title { display: block; font-size: 17px; margin-bottom: 8px; }
+.sheet-preview { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.4 inherit; font-family: inherit; background: var(--card); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; max-height: 40vh; overflow: auto; }
+@keyframes fade { from { opacity: 0 } }
+@media (min-width: 600px) {
+  /* Keep the browser's back link in line with the centred column. */
+  .web-top { padding-left: max(8px, calc((100vw - 680px) / 2 + 14px)); }
+}
+@media (min-width: 760px) {
+  body:has(.cols) .web-top { padding-left: max(8px, calc((100vw - 1040px) / 2 + 14px)); }
+}

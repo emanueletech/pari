@@ -291,6 +291,22 @@ export const en = {
   webViaTelegram: "Add @PariCassaBot to the group: it tells everyone about each expense.",
   webViaWhatsApp: "Share the kitty's link in the group: everyone picks their name and joins.",
   webNotAffiliated: "Pari is not affiliated with Telegram or WhatsApp. Names and logos belong to their respective owners.",
+  shareTitle: "Share with the group",
+  shareWhatsApp: "Send on WhatsApp",
+  shareOther: "Other apps",
+  shareCopy: "Copy",
+  shareCopied: "Message copied",
+  addedWebHint: "Let the group know: the message is ready.",
+  tellWhatsApp: "Tell them on WhatsApp",
+  installTitle: "Pari on your home screen",
+  installBody: "Add it like an app: one tap, full screen.",
+  installButton: "Add to home screen",
+  installIos: "In Safari tap Share, then “Add to Home Screen”. Copy your personal link first: you'll need it the first time you open the icon.",
+  installCopy: "Copy personal link",
+  installCopied: "Link copied: now Share → Add to Home Screen",
+  webHaveLink: "Already have a personal link?",
+  webPasteLink: "Paste",
+  webLinkInvalid: "That's not a Pari personal link.",
 };
 
 export type Dict = typeof en;

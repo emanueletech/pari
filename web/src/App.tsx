@@ -14,6 +14,7 @@ import { Settle } from "./screens/Settle";
 import { StoreProvider, useStore, type View } from "./store";
 import { insideTelegram, tg } from "./tg";
 import { WebJoin, WebWelcome } from "./screens/WebEntry";
+import { ShareSheet } from "./ShareSheet";
 import { importTokenFromLink, inviteFromPath, setWebToken, webToken } from "./web";
 import { ApiError } from "./api";
 import { Mascot, ToastProvider } from "./ui";
@@ -97,6 +98,7 @@ function Router() {
         </div>
       )}
       <div key={stack.length + view.name}>{screen}</div>
+      {!insideTelegram && <ShareSheet />}
     </I18n.Provider>
   );
 }

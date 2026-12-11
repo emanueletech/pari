@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { haptic, insideTelegram } from "../tg";
 import { Icon, Logo, MainAction, Mascot, Section, Credits } from "../ui";
 import { TutorialCards } from "./Tutorial";
+import { InstallCard } from "../InstallCard";
 
 export function Home() {
   const { t, locale } = useI18n();
@@ -25,6 +26,8 @@ export function Home() {
           <Icon name="gear" />
         </button>
       </div>
+
+      {!insideTelegram && <InstallCard />}
 
       {groups.length === 0 ? (
         <>

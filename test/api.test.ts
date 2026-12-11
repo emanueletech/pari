@@ -685,6 +685,28 @@ describe("Pari from a browser", () => {
     expect((await web(null, "POST", "/web/start", { lang: "it" })).status).toBe(400);
   });
 
+  it("writes the group news as a ready WhatsApp message", async () => {
+    const gid = await setupGroup();
+    const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    const luca = st.members.find((m) => m.name === "Luca")!.id;
+    const g = await web(null, "POST", "/web/start", { invite: st.invite, claim: st.members.find((m) => m.name === "Giulia")!.id, lang: "it" });
+    const mine = (await web<GroupState>(g.data.token, "GET", `/groups/${gid}`)).data;
+    const parts = mine.members.map((m) => ({ member: m.id, value: 1 }));
+    const added = await web<GroupState & { createdExpense: string }>(g.data.token, "POST", `/groups/${gid}/expenses`, { title: "Sushi & co", amount: 9600, payer: mine.myMemberId, mode: "equal", parts, date: today() });
+    const msg = await web<{ text: string }>(g.data.token, "POST", `/groups/${gid}/share`, { kind: "expense", expense: added.data.createdExpense, format: "whatsapp" });
+    expect(msg.status).toBe(200);
+    expect(msg.data.text).toContain("*Giulia* ha aggiunto *Sushi & co*");
+    expect(msg.data.text).toContain("Marco 32,00");
+    expect(msg.data.text).toContain("Luca 32,00");
+    expect(msg.data.text).not.toMatch(/<|&amp;/);
+    expect(msg.data.text.endsWith(`👉 https://pari.test/c/${st.invite}`)).toBe(true);
+    // Reminders and summaries come out the same way; nothing is sent through Telegram.
+    const before = calls.length;
+    const remind = await web<{ text: string }>(g.data.token, "POST", `/groups/${gid}/share`, { kind: "remind", member: luca, format: "whatsapp" });
+    expect(remind.data.text).toContain("Luca");
+    expect(calls.slice(before).some((c) => c.method === "savePreparedInlineMessage")).toBe(false);
+  });
+
   it("limits sign-ups from one network per day", async () => {
     let last = 0;
     for (let i = 0; i < 31; i++) last = (await web(null, "POST", "/web/start", { name: `P${i}`, lang: "it" })).status;

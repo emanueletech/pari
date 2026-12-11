@@ -315,6 +315,16 @@ async function route(method: string, path: string, init: InitData, body: Record<
     const st = await svc.groupState(gid, uid);
     if (!st.myMemberId) throw new HttpError(403, "not_member");
     const lang = pickLang(typeof body.lang === "string" ? body.lang : me.lang);
+    if (body.format === "whatsapp") {
+      // Browser users post the news themselves: same words as the bot's, as plain WhatsApp text.
+      let html: string;
+      try {
+        html = kind === "expense" ? expenseNews(st, lang, typeof body.expense === "string" ? body.expense : "") : buildCard(env, st, lang, kind, { member: typeof body.member === "string" ? body.member : undefined, who: init.user.first_name });
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+      return json({ text: `${toWhatsApp(html)}\n\n👉 ${env.APP_URL}/c/${st.invite}` });
+    }
     let text: string;
     try {
       text = buildCard(env, st, lang, kind, {
@@ -328,6 +338,32 @@ async function route(method: string, path: string, init: InitData, body: Record<
     return json({ id: await prepareShare(env, bot, uid, lang, st, text) });
   }
   throw new HttpError(404, "route");
+}
+
+/** The news about a new expense, as the bot would post it, with plain names. */
+function expenseNews(st: GroupState, lang: ReturnType<typeof pickLang>, id: string): string {
+  const e = st.expenses.find((x) => x.id === id);
+  if (!e) throw new Error("expense");
+  const t = TEXTS[lang];
+  const fmt = (c: number) => money(c, st.currency, lang);
+  const name = (mid: string) => escapeHtml(st.members.find((m) => m.id === mid)?.name ?? "?");
+  const author = st.members.find((m) => m.userId !== null && m.userId === e.createdBy)?.id ?? e.payer;
+  const head = withEmoji(t.noticeExpense(name(author), escapeHtml(e.title), fmt(e.amount), name(e.payer), e.shares.length), labelEmoji(st, e.category));
+  const owers = e.shares.filter((s) => s.member !== e.payer && s.amount > 0);
+  if (!owers.length) return head;
+  return `${head}\n${t.noticeOwes(name(e.payer), owers.map((s) => `${name(s.member)} ${fmt(s.amount)}`).join(", "))}`;
+}
+
+/** Telegram HTML → WhatsApp: <b> becomes *bold*, <i> becomes _italic_, links keep their text. */
+export function toWhatsApp(html: string): string {
+  return html
+    .replace(/<\/?b>/g, "*")
+    .replace(/<\/?i>/g, "_")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
 }
 
 /** The caller, as named in this kitty. */

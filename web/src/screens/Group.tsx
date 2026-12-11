@@ -6,7 +6,8 @@ import { useI18n } from "../i18n";
 import { labelEmoji, labelName } from "../labels";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
-import { confirm, haptic, insideTelegram, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, copyText, haptic, insideTelegram, openTelegramLink, requestWriteAccess } from "../tg";
+import { WhatsAppButton } from "../ShareSheet";
 import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
 
 const todayMonth = () => {
@@ -30,6 +31,15 @@ export function Group({ id }: { id: string }) {
     // Opened a kitty we are not part of yet.
     if (st && !st.myMemberId) replace({ name: "join", id });
   }, [st?.myMemberId]);
+
+  // In a browser the news is posted by hand: have the WhatsApp message ready before the tap.
+  const newsFor = lastAdded?.group === id ? lastAdded.expense : null;
+  const [newsText, setNewsText] = useState<string | null>(null);
+  useEffect(() => {
+    setNewsText(null);
+    if (insideTelegram || !newsFor || !st || st.chat?.notify) return;
+    api.shareText(id, { kind: "expense", expense: newsFor }).then((r) => setNewsText(r.text), () => undefined);
+  }, [newsFor, !!st]);
 
   if (!st || !st.myMemberId) return <div class="spinner" />;
 
@@ -186,6 +196,20 @@ export function Group({ id }: { id: string }) {
                   <div class="btns" style={{ marginTop: "8px" }}>
                     <button class="btn soft sm" onClick={() => setLastAdded(null)}>
                       {t("done")}
+                    </button>
+                  </div>
+                </>
+              ) : !insideTelegram ? (
+                <>
+                  <b>{t("added")}</b>
+                  <p>{t("addedWebHint")}</p>
+                  <div class="btns" style={{ marginTop: "8px" }}>
+                    {newsText ? <WhatsAppButton small text={newsText} label={t("tellWhatsApp")} onSent={() => setLastAdded(null)} /> : <span class="btn wa sm" aria-busy="true">…</span>}
+                    <button class="btn soft sm" disabled={!newsText} onClick={async () => newsText && (await copyText(newsText)) && toast(t("shareCopied"))}>
+                      <Icon name="copy" size={16} /> {t("shareCopy")}
+                    </button>
+                    <button class="btn soft sm" onClick={() => setLastAdded(null)}>
+                      {t("later")}
                     </button>
                   </div>
                 </>

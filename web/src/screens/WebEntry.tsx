@@ -4,7 +4,7 @@ import type { WebInvite } from "../../../shared/types";
 import { api, ApiError } from "../api";
 import { useI18n, type T } from "../i18n";
 import { Avatar, Mascot, Section } from "../ui";
-import { setWebToken } from "../web";
+import { isStandalone, setWebToken, tokenFromText } from "../web";
 
 const NEW = "__new__";
 
@@ -64,6 +64,47 @@ function NotAffiliated() {
   return <p class="center muted" style={{ fontSize: "12.5px", margin: "22px 12px 0" }}>{t("webNotAffiliated")}</p>;
 }
 
+/** Someone who already uses Pari elsewhere (e.g. Safari, before adding it to the home screen) signs in with their personal link. */
+function HaveLink({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(isStandalone());
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+  const use = (value: string) => {
+    const token = tokenFromText(value);
+    if (!token) return setBad(true);
+    setWebToken(token);
+    onDone();
+  };
+  if (!open)
+    return (
+      <p class="center" style={{ margin: "14px 0 0" }}>
+        <button class="linkish" onClick={() => setOpen(true)}>
+          {t("webHaveLink")}
+        </button>
+      </p>
+    );
+  return (
+    <div class="section" style={{ marginTop: "16px" }}>
+      <div class="field">
+        <label for="web-link">{t("webHaveLink")}</label>
+        <input id="web-link" value={text} autoComplete="off" autoCapitalize="off" spellcheck={false} placeholder="https://pari.printzone3d.com/#k=…" onInput={(e) => (setText(e.currentTarget.value), setBad(false))} />
+      </div>
+      {bad && <p class="err" style={{ margin: "0 16px 10px" }}>{t("webLinkInvalid")}</p>}
+      <div class="btns pad" style={{ paddingTop: 0 }}>
+        {typeof navigator.clipboard?.readText === "function" && (
+          <button class="btn soft sm" onClick={async () => navigator.clipboard.readText().then((v) => (setText(v), use(v)), () => undefined)}>
+            {t("webPasteLink")}
+          </button>
+        )}
+        <button class="btn tint sm" disabled={!text.trim()} onClick={() => use(text)}>
+          {t("webEnter")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function WebWelcome({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
@@ -91,6 +132,7 @@ export function WebWelcome({ onDone }: { onDone: () => void }) {
       <button class="btn primary block" disabled={busy || !name.trim()} onClick={go}>
         {busy ? "…" : t("webStart")}
       </button>
+      <HaveLink onDone={onDone} />
       <NotAffiliated />
     </div>
   );

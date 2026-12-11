@@ -54,6 +54,7 @@ export const api = {
   resolvePayment: (id: string, pid: string, accept: boolean) => call<GroupState>("POST", `/groups/${id}/payments/${pid}/${accept ? "confirm" : "reject"}`),
   remind: (id: string, member: string) => call<{ sent: boolean; reason: string | null }>("POST", `/groups/${id}/remind`, { member }),
   share: (id: string, b: { kind: string; member?: string; expense?: string; lang?: string }) => call<{ id: string }>("POST", `/groups/${id}/share`, b),
+  shareText: (id: string, b: { kind: string; member?: string; expense?: string; lang?: string }) => call<{ text: string }>("POST", `/groups/${id}/share`, { ...b, format: "whatsapp" }),
   activity: (id: string) => call<Activity[]>("GET", `/groups/${id}/activity`),
   plusInvoice: (id: string, plan: "month" | "forever") => call<{ url: string }>("POST", `/groups/${id}/plus`, { plan }),
   tipInvoice: (stars: number) => call<{ url: string }>("POST", "/tip", { stars }),
