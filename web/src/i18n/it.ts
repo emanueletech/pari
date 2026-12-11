@@ -259,4 +259,5 @@ export const it: Dict = {
   listingNameOpt: "Solo con il nome",
   listingNoOpt: "Non comparire",
   seeSupporters: "Vedi i sostenitori",
+  createPeopleHint: "Gli altri entrano da soli quando aprono la cassa dal gruppo o dal tuo invito. Scrivi qui solo chi vuoi mettere nelle spese da subito.",
 };

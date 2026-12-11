@@ -110,7 +110,7 @@ export function Create() {
         </Section>
       )}
 
-      <Section head={t("whoIsIn")} foot={t("whoIsInHint")}>
+      <Section head={`${t("whoIsIn")} · ${t("optional")}`} foot={t("createPeopleHint")}>
         <div class="chips">
           <span class="chip" style={{ paddingRight: "12px" }}>
             {me.firstName} ({t("you")})

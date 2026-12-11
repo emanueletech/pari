@@ -259,4 +259,5 @@ export const pt: Dict = {
   listingNameOpt: "Só com meu nome",
   listingNoOpt: "Não aparecer",
   seeSupporters: "Ver os apoiadores",
+  createPeopleHint: "Os outros entram sozinhos quando abrem a vaquinha pelo grupo ou pelo seu convite. Adicione aqui só quem você quer nas despesas desde já.",
 };

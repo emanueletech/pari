@@ -257,6 +257,7 @@ export const en = {
   listingNameOpt: "With my first name only",
   listingNoOpt: "Don't list me",
   seeSupporters: "See the supporters",
+  createPeopleHint: "The others join on their own when they open the kitty from the group or your invite. Add here only people you want in expenses right away.",
 };
 
 export type Dict = typeof en;
