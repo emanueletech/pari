@@ -289,4 +289,8 @@ export const es: Dict = {
   accessCopied: "Enlace copiado",
   plusTelegramOnly: "Se activa desde Telegram con Estrellas: lo active quien lo active, vale para todos.",
   webHomeEmptyBody: "Crea un bote y comparte el enlace en el grupo, también en WhatsApp: cada uno elige su nombre y entra.",
+  webTagline: "El bote común para tus grupos de Telegram y WhatsApp: gastos, partes y quién debe a quién.",
+  webViaTelegram: "Añade @PariCassaBot al grupo: avisa a todos de cada gasto.",
+  webViaWhatsApp: "Comparte el enlace del bote en el grupo: cada uno elige su nombre y entra.",
+  webNotAffiliated: "Pari no está afiliado a Telegram ni a WhatsApp. Los nombres y logotipos pertenecen a sus respectivos propietarios.",
 };

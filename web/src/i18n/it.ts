@@ -289,4 +289,8 @@ export const it: Dict = {
   accessCopied: "Link copiato",
   plusTelegramOnly: "Si attiva da Telegram con le Stelle: chiunque della cassa lo attivi, vale per tutti.",
   webHomeEmptyBody: "Crea una cassa e condividi il link nel gruppo, anche su WhatsApp: ognuno sceglie il proprio nome ed entra.",
+  webTagline: "La cassa comune per i tuoi gruppi Telegram e WhatsApp: spese, quote e chi deve a chi.",
+  webViaTelegram: "Aggiungi @PariCassaBot al gruppo: avvisa tutti a ogni spesa.",
+  webViaWhatsApp: "Condividi il link della cassa nel gruppo: ognuno sceglie il suo nome ed entra.",
+  webNotAffiliated: "Pari non è affiliato a Telegram né a WhatsApp. Nomi e loghi appartengono ai rispettivi proprietari.",
 };

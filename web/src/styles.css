@@ -267,3 +267,6 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .row:disabled { opacity: 1; }
 .row:disabled .title { color: var(--sub); }
 .access-link { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; color: var(--sub); background: color-mix(in srgb, var(--hint) 10%, transparent); border-radius: 10px; padding: 8px 10px; margin: 8px 0 10px; }
+.row.platform { text-decoration: none; color: inherit; }
+.row.platform img { flex: none; display: block; }
+.row.platform .sub { white-space: normal; overflow: visible; text-overflow: clip; }

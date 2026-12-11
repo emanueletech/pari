@@ -289,4 +289,8 @@ export const de: Dict = {
   accessCopied: "Link kopiert",
   plusTelegramOnly: "Wird in Telegram mit Sternen aktiviert: Wer es in der Kasse freischaltet, schaltet es für alle frei.",
   webHomeEmptyBody: "Erstelle eine Kasse und teile den Link in der Gruppe, auch auf WhatsApp: Alle wählen ihren Namen und sind dabei.",
+  webTagline: "Die Gemeinschaftskasse für deine Telegram- und WhatsApp-Gruppen: Ausgaben, Anteile und wer wem was schuldet.",
+  webViaTelegram: "Füge @PariCassaBot zur Gruppe hinzu: Er meldet jede Ausgabe allen.",
+  webViaWhatsApp: "Teile den Link der Kasse in der Gruppe: Alle wählen ihren Namen und sind dabei.",
+  webNotAffiliated: "Pari steht in keiner Verbindung zu Telegram oder WhatsApp. Namen und Logos gehören ihren jeweiligen Inhabern.",
 };

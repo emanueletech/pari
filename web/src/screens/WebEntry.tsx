@@ -34,16 +34,34 @@ function useStart(onDone: () => void) {
   return { busy, err, start };
 }
 
-function TelegramHint() {
+/** Where Pari works. Official logos, small and beside the name, as both brands' guidelines ask. */
+function Platforms() {
   const { t } = useI18n();
   return (
-    <p class="center muted" style={{ fontSize: "14px", margin: "18px 8px 0" }}>
-      {t("webTelegramHint")}{" "}
-      <a href="https://t.me/PariCassaBot" style={{ color: "var(--link)", fontWeight: 600 }}>
-        @PariCassaBot
-      </a>
-    </p>
+    <>
+      <div class="section">
+        <a class="row platform" href="https://t.me/PariCassaBot">
+          <img src="/brands/telegram.svg" width={30} height={30} alt="" />
+          <div class="grow">
+            <div class="title">Telegram</div>
+            <div class="sub">{t("webViaTelegram")}</div>
+          </div>
+        </a>
+        <div class="row platform">
+          <img src="/brands/whatsapp.svg" width={30} height={30} alt="" />
+          <div class="grow">
+            <div class="title">WhatsApp</div>
+            <div class="sub">{t("webViaWhatsApp")}</div>
+          </div>
+        </div>
+      </div>
+    </>
   );
+}
+
+function NotAffiliated() {
+  const { t } = useI18n();
+  return <p class="center muted" style={{ fontSize: "12.5px", margin: "22px 12px 0" }}>{t("webNotAffiliated")}</p>;
 }
 
 export function WebWelcome({ onDone }: { onDone: () => void }) {
@@ -58,9 +76,12 @@ export function WebWelcome({ onDone }: { onDone: () => void }) {
         <div class="center" style={{ padding: "22px 18px 8px" }}>
           <Mascot size={84} />
           <h1 style={{ margin: "8px 0 4px" }}>Pari</h1>
-          <p class="muted" style={{ margin: 0 }}>{t("webWelcomeBody")}</p>
+          <p class="muted" style={{ margin: 0 }}>{t("webTagline")}</p>
         </div>
-        <div class="field" style={{ marginTop: "10px" }}>
+      </div>
+      <Platforms />
+      <div class="section">
+        <div class="field">
           <label for="web-name">{t("webYourName")}</label>
           <input id="web-name" value={name} maxLength={40} autoComplete="given-name" placeholder={t("webNamePh")} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
         </div>
@@ -70,7 +91,7 @@ export function WebWelcome({ onDone }: { onDone: () => void }) {
       <button class="btn primary block" disabled={busy || !name.trim()} onClick={go}>
         {busy ? "…" : t("webStart")}
       </button>
-      <TelegramHint />
+      <NotAffiliated />
     </div>
   );
 }
@@ -148,7 +169,7 @@ export function WebJoin({ invite, onDone, onInvalid }: { invite: string; onDone:
           {busy ? "…" : label}
         </button>
       </div>
-      <TelegramHint />
+      <NotAffiliated />
     </div>
   );
 }

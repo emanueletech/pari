@@ -287,6 +287,10 @@ export const en = {
   accessCopied: "Link copied",
   plusTelegramOnly: "It's activated from Telegram with Stars: whoever in the kitty turns it on, it works for everyone.",
   webHomeEmptyBody: "Create a kitty and share its link in your group, WhatsApp included: everyone picks their name and joins.",
+  webTagline: "The shared kitty for your Telegram and WhatsApp groups: expenses, shares and who owes whom.",
+  webViaTelegram: "Add @PariCassaBot to the group: it tells everyone about each expense.",
+  webViaWhatsApp: "Share the kitty's link in the group: everyone picks their name and joins.",
+  webNotAffiliated: "Pari is not affiliated with Telegram or WhatsApp. Names and logos belong to their respective owners.",
 };
 
 export type Dict = typeof en;

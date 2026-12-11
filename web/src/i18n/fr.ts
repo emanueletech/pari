@@ -289,4 +289,8 @@ export const fr: Dict = {
   accessCopied: "Lien copié",
   plusTelegramOnly: "S'active depuis Telegram avec des Étoiles : qui que ce soit qui l'active, ça vaut pour tous.",
   webHomeEmptyBody: "Crée une cagnotte et partage le lien dans le groupe, WhatsApp compris : chacun choisit son prénom et entre.",
+  webTagline: "La cagnotte de tes groupes Telegram et WhatsApp : dépenses, parts et qui doit quoi à qui.",
+  webViaTelegram: "Ajoute @PariCassaBot au groupe : il prévient tout le monde à chaque dépense.",
+  webViaWhatsApp: "Partage le lien de la cagnotte dans le groupe : chacun choisit son prénom et entre.",
+  webNotAffiliated: "Pari n'est affilié ni à Telegram ni à WhatsApp. Les noms et logos appartiennent à leurs propriétaires respectifs.",
 };

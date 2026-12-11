@@ -289,4 +289,8 @@ export const pt: Dict = {
   accessCopied: "Link copiado",
   plusTelegramOnly: "É ativado pelo Telegram com Estrelas: quem ativar, vale para todos.",
   webHomeEmptyBody: "Crie uma vaquinha e compartilhe o link no grupo, até no WhatsApp: cada um escolhe seu nome e entra.",
+  webTagline: "A vaquinha para os seus grupos do Telegram e do WhatsApp: despesas, partes e quem deve a quem.",
+  webViaTelegram: "Adicione o @PariCassaBot ao grupo: ele avisa todos a cada despesa.",
+  webViaWhatsApp: "Compartilhe o link da vaquinha no grupo: cada um escolhe seu nome e entra.",
+  webNotAffiliated: "O Pari não é afiliado ao Telegram nem ao WhatsApp. Nomes e logotipos pertencem aos respectivos donos.",
 };
