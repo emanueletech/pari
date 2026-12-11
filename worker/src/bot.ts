@@ -154,20 +154,23 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
         link_preview_options: { is_disabled: true },
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });
+    } else if (m.chat.type !== "private" && cmd === "/start" && payload === "admin") {
+      // Sent by Telegram after "Rendimi amministratore": nothing to answer, just tidy up.
+      await tidy(env, bot, svc, m, lang);
     } else if (m.chat.type !== "private" && cmd === "/start" && payload.startsWith("g_") && m.from) {
       // The bot was just added from the app ("Avvisi nel gruppo"): link that kitty to this chat.
       const chat: ChatRef = { chatId: m.chat.id, title: m.chat.title ?? null, lang };
       const linked = await svc.linkChatByInvite(payload.slice(2), m.from.id, chat);
       if (linked) await bot.tryMessage(m.chat.id, t.chatLinked(escapeHtml(linked.name)), openKeyboard(env, lang, payload.slice(2)));
       else await bot.tryMessage(m.chat.id, t.chatLinkFailed);
-      await tidy(bot, m);
+      await tidy(env, bot, svc, m, lang);
     } else if (m.chat.type !== "private" && (cmd === "/pari" || cmd === "/start")) {
       // The button carries this chat's token: the kitty opened from it will post its news here.
       const token = await svc.chatToken(m.chat.id, m.chat.title ?? null, lang);
       await bot.tryMessage(m.chat.id, t.groupOpen, {
         reply_markup: { inline_keyboard: [[{ text: t.openButton, url: openLink(env, `l_${token}`) }]] },
       });
-      await tidy(bot, m);
+      await tidy(env, bot, svc, m, lang);
     }
     return;
   }
@@ -304,8 +307,19 @@ export function memberName(st: GroupState, id: string): string {
 
 /** Removes the command that started the bot, so the group keeps only the bot's answer.
  *  Telegram allows it only when the bot is an admin with "delete messages": otherwise it stays. */
-async function tidy(bot: Bot, m: { chat: { id: number }; message_id?: number }): Promise<void> {
-  if (m.message_id) await bot.call("deleteMessage", { chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
+async function tidy(env: Env, bot: Bot, svc: Service, m: { chat: { id: number }; message_id?: number }, lang: Lang): Promise<void> {
+  if (!m.message_id) return;
+  const deleted = await bot.call("deleteMessage", { chat_id: m.chat.id, message_id: m.message_id }).then(
+    () => true,
+    () => false,
+  );
+  // Not allowed: ask once to be made admin with only "delete messages".
+  if (!deleted && (await svc.firstAdminHint(m.chat.id))) {
+    const t = TEXTS[lang];
+    await bot.tryMessage(m.chat.id, t.adminHint, {
+      reply_markup: { inline_keyboard: [[{ text: t.adminButton, url: `https://t.me/${env.BOT_USERNAME}?startgroup=admin&admin=delete_messages` }]] },
+    });
+  }
 }
 
 /** How to call someone in a group message: @username, or a mention by id that still notifies them. */

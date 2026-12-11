@@ -41,6 +41,8 @@ export interface BotTexts {
   thanksTip: string;
   thanksPlus: (group: string, until: string | null) => string;
   noticePlus: (who: string) => string;
+  adminHint: string;
+  adminButton: string;
 }
 
 export const LOCALES: Record<Lang, string> = {
@@ -94,6 +96,8 @@ const it: BotTexts = {
   thanksTip: "☕ Grazie del caffè! Da ora hai il badge ✨ Sostenitore in tutte le tue casse.",
   thanksPlus: (g, u) => (u ? `✨ Pari Plus è attivo sulla cassa <b>${g}</b> fino al ${u} e si rinnova da solo. Puoi disdirlo quando vuoi dalle impostazioni di Telegram.` : `✨ Pari Plus è attivo per sempre sulla cassa <b>${g}</b>. Grazie!`),
   noticePlus: (w) => `✨ <b>${w}</b> ha attivato Pari Plus per questa cassa: scontrini in foto, spese in altre valute ed etichette personalizzate per tutti.`,
+  adminHint: "🧹 Per tenere pulito il gruppo posso cancellare i comandi a cui rispondo, ma devo essere amministratore con il solo permesso «Elimina messaggi».",
+  adminButton: "Rendimi amministratore",
 };
 
 const en: BotTexts = {
@@ -138,6 +142,8 @@ const en: BotTexts = {
   thanksTip: "☕ Thanks for the coffee! You now have the ✨ Supporter badge in all your kitties.",
   thanksPlus: (g, u) => (u ? `✨ Pari Plus is on for the kitty <b>${g}</b> until ${u} and renews by itself. You can cancel any time from Telegram's settings.` : `✨ Pari Plus is on forever for the kitty <b>${g}</b>. Thank you!`),
   noticePlus: (w) => `✨ <b>${w}</b> turned on Pari Plus for this kitty: receipt photos, expenses in other currencies and custom labels for everyone.`,
+  adminHint: "🧹 To keep the group tidy I can delete the commands I answer, but I need to be an admin with just the «Delete messages» right.",
+  adminButton: "Make me admin",
 };
 
 const es: BotTexts = {
@@ -182,6 +188,8 @@ const es: BotTexts = {
   thanksTip: "☕ ¡Gracias por el café! Ahora tienes la insignia ✨ Mecenas en todos tus botes.",
   thanksPlus: (g, u) => (u ? `✨ Pari Plus está activo en el bote <b>${g}</b> hasta el ${u} y se renueva solo. Puedes cancelarlo cuando quieras en los ajustes de Telegram.` : `✨ Pari Plus está activo para siempre en el bote <b>${g}</b>. ¡Gracias!`),
   noticePlus: (w) => `✨ <b>${w}</b> activó Pari Plus en este bote: tickets en foto, gastos en otras monedas y etiquetas propias para todos.`,
+  adminHint: "🧹 Para mantener el grupo ordenado puedo borrar los comandos a los que respondo, pero necesito ser administrador solo con el permiso «Eliminar mensajes».",
+  adminButton: "Hazme administrador",
 };
 
 const pt: BotTexts = {
@@ -226,6 +234,8 @@ const pt: BotTexts = {
   thanksTip: "☕ Obrigado pelo café! Agora você tem o selo ✨ Apoiador em todas as suas vaquinhas.",
   thanksPlus: (g, u) => (u ? `✨ O Pari Plus está ativo na vaquinha <b>${g}</b> até ${u} e renova sozinho. Você pode cancelar quando quiser nos ajustes do Telegram.` : `✨ O Pari Plus está ativo para sempre na vaquinha <b>${g}</b>. Obrigado!`),
   noticePlus: (w) => `✨ <b>${w}</b> ativou o Pari Plus nesta vaquinha: recibos por foto, gastos em outras moedas e etiquetas próprias para todos.`,
+  adminHint: "🧹 Para manter o grupo limpo posso apagar os comandos que respondo, mas preciso ser administrador só com a permissão «Apagar mensagens».",
+  adminButton: "Me torne administrador",
 };
 
 const de: BotTexts = {
@@ -270,6 +280,8 @@ const de: BotTexts = {
   thanksTip: "☕ Danke für den Kaffee! Du hast jetzt das Abzeichen ✨ Unterstützer in all deinen Kassen.",
   thanksPlus: (g, u) => (u ? `✨ Pari Plus ist für die Kasse <b>${g}</b> bis ${u} aktiv und verlängert sich selbst. Du kannst es jederzeit in den Telegram-Einstellungen kündigen.` : `✨ Pari Plus ist für die Kasse <b>${g}</b> für immer aktiv. Danke!`),
   noticePlus: (w) => `✨ <b>${w}</b> hat Pari Plus für diese Kasse aktiviert: Belege per Foto, Ausgaben in anderen Währungen und eigene Etiketten für alle.`,
+  adminHint: "🧹 Damit die Gruppe aufgeräumt bleibt, kann ich die Befehle löschen, auf die ich antworte. Dafür muss ich Admin sein, nur mit dem Recht «Nachrichten löschen».",
+  adminButton: "Mach mich zum Admin",
 };
 
 const fr: BotTexts = {
@@ -314,6 +326,8 @@ const fr: BotTexts = {
   thanksTip: "☕ Merci pour le café ! Tu as maintenant le badge ✨ Soutien dans toutes tes cagnottes.",
   thanksPlus: (g, u) => (u ? `✨ Pari Plus est actif sur la cagnotte <b>${g}</b> jusqu'au ${u} et se renouvelle automatiquement. Tu peux l'annuler à tout moment dans les réglages de Telegram.` : `✨ Pari Plus est actif pour toujours sur la cagnotte <b>${g}</b>. Merci !`),
   noticePlus: (w) => `✨ <b>${w}</b> a activé Pari Plus pour cette cagnotte : tickets en photo, dépenses dans d'autres devises et étiquettes personnalisées pour tous.`,
+  adminHint: "🧹 Pour garder le groupe propre, je peux supprimer les commandes auxquelles je réponds, mais je dois être administrateur avec le seul droit « Supprimer des messages ».",
+  adminButton: "Fais-moi administrateur",
 };
 
 export const TEXTS: Record<Lang, BotTexts> = { it, en, es, pt, de, fr };

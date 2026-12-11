@@ -306,6 +306,12 @@ export class Service {
     return { name: g.name };
   }
 
+  /** True the first time only: the bot asks a chat once to make it admin. */
+  async firstAdminHint(chatId: number): Promise<boolean> {
+    const r = await this.db.prepare(`INSERT OR IGNORE INTO chat_hints (chat_id) VALUES (?)`).bind(chatId).run();
+    return r.meta.changes > 0;
+  }
+
   /** The bot left or was removed from a chat. */
   async forgetChat(chatId: number): Promise<void> {
     await this.db.batch([

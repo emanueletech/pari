@@ -168,6 +168,13 @@ export const MIGRATIONS: string[][] = [
       PRIMARY KEY (group_id, day, kind)
     )`,
   ],
+  [
+    // Group chats where the bot already asked to be made admin (it asks once).
+    `CREATE TABLE IF NOT EXISTS chat_hints (
+      chat_id INTEGER PRIMARY KEY,
+      admin_hint_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+  ],
 ];
 
 let migrated = false;

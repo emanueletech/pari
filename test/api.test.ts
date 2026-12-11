@@ -528,6 +528,28 @@ describe("group mentions and tidy commands", () => {
   });
 });
 
+describe("admin hint", () => {
+  it("asks once to be made admin when it can't delete the command", async () => {
+    bot = new Bot(TOKEN, async (url, init) => {
+      const method = url.split("/").pop()!;
+      calls.push({ method, params: JSON.parse(String(init.body)) });
+      if (method === "deleteMessage") return new Response(JSON.stringify({ ok: false, error_code: 400, description: "Bad Request: message can't be deleted" }));
+      return new Response(JSON.stringify({ ok: true, result: true }));
+    });
+    const cmd = (id: number) => handleUpdate(env, bot, svc, { message: { message_id: id, chat: { id: -700, type: "supergroup", title: "G" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: "/pari" } });
+    await cmd(10);
+    await cmd(11);
+    const hints = calls.filter((c) => c.method === "sendMessage" && String(c.params.text).includes("Elimina messaggi"));
+    expect(hints).toHaveLength(1);
+    const url = (hints[0].params.reply_markup as { inline_keyboard: { url: string }[][] }).inline_keyboard[0][0].url;
+    expect(url).toBe("https://t.me/PariCassaBot?startgroup=admin&admin=delete_messages");
+    // "/start admin" after promotion: no answer, only tidying.
+    const before = calls.filter((c) => c.method === "sendMessage").length;
+    await handleUpdate(env, bot, svc, { message: { message_id: 12, chat: { id: -700, type: "supergroup", title: "G" }, from: { id: 1, first_name: "Marco", language_code: "it" }, text: "/start@PariCassaBot admin" } });
+    expect(calls.filter((c) => c.method === "sendMessage")).toHaveLength(before);
+  });
+});
+
 describe("emoji labels", () => {
   it("stores, validates and announces an expense's label", async () => {
     const gid = await setupGroup();
