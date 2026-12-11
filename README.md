@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <video src="https://github.com/user-attachments/assets/eac87c35-eaa2-4eb2-85d0-ec6fcda1753b" width="300" controls muted playsinline></video>
+  <a href="https://github.com/user-attachments/assets/eac87c35-eaa2-4eb2-85d0-ec6fcda1753b"><img src="docs/promo/pari-story.gif" width="300" alt="Pari in 15 seconds"></a>
 </p>
 
 <p align="center"><sub>▶️ Pari in 15 seconds · <a href="https://github.com/emanueletech/pari/raw/main/docs/promo/pari-story.mp4">download the video</a></sub></p>
