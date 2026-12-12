@@ -224,7 +224,7 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
       }
     } else if (m.chat.type === "private" && cmd === "/start") {
       // The credits line is required by NOTICE (AGPL 7(b)).
-      await bot.tryMessage(m.chat.id, `${t.welcome(escapeHtml(m.from?.first_name ?? ""))}\n\n${t.credits(CREDITS.author, CREDITS.url)}`, {
+      await bot.tryMessage(m.chat.id, `${t.welcome(escapeHtml(m.from?.first_name ?? ""))}\n\n${t.credits(CREDITS.author, CREDITS.instagram, CREDITS.github)}`, {
         link_preview_options: { is_disabled: true },
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });

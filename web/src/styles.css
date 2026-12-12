@@ -289,3 +289,9 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
   body:has(.cols) .web-top { padding-left: max(8px, calc((100vw - 1040px) / 2 + 14px)); }
 }
 .btn.tg-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); }
+.credits-links { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.credits .link.social { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.credits .link.social img { display: block; }
+.brand-dark { display: none !important; }
+[data-scheme="dark"] .brand-light { display: none !important; }
+[data-scheme="dark"] .brand-dark { display: block !important; }

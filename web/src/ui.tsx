@@ -56,17 +56,32 @@ export function Mascot({ size = 92 }: { size?: number }) {
 }
 
 // ---------- credits (required by NOTICE, AGPL 7(b)) ----------
+/** Official monochrome glyphs (unmodified), black in light mode and white in dark mode. */
+function BrandIcon({ name }: { name: "instagram" | "github" }) {
+  return (
+    <>
+      <img class="brand-light" src={`/brands/${name}.svg`} width={14} height={14} alt="" />
+      <img class="brand-dark" src={`/brands/${name}-white.svg`} width={14} height={14} alt="" />
+    </>
+  );
+}
+
 export function Credits() {
   const { t } = useI18n();
   return (
     <div class="credits">
-      <button class="link" onClick={() => openLink(CREDITS.url)}>
-        {t("creditsBy", { author: CREDITS.author })}
-      </button>
-      <span aria-hidden="true"> · </span>
-      <button class="link" onClick={() => openLink(CREDITS.source)}>
-        {t("creditsSource")}
-      </button>
+      <div>{t("creditsBy", { author: CREDITS.author })}</div>
+      <div class="credits-links">
+        <button class="link social" onClick={() => openLink(CREDITS.instagram)}>
+          <BrandIcon name="instagram" /> Instagram
+        </button>
+        <button class="link social" onClick={() => openLink(CREDITS.github)}>
+          <BrandIcon name="github" /> GitHub
+        </button>
+        <button class="link" onClick={() => openLink(CREDITS.source)}>
+          {t("creditsSource")}
+        </button>
+      </div>
     </div>
   );
 }

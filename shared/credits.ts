@@ -5,5 +5,7 @@
 export const CREDITS = {
   author: "Emanuele Tech",
   url: "https://www.instagram.com/emanuele_tech",
+  instagram: "https://www.instagram.com/emanuele_tech",
+  github: "https://github.com/emanueletech",
   source: "https://github.com/emanueletech/pari",
 } as const;

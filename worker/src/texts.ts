@@ -31,7 +31,7 @@ export interface BotTexts {
   noticeKittyDeleted: (who: string, group: string) => string;
   noticePaymentCancelled: (who: string, from: string, to: string, amount: string) => string;
   noticeOwes: (payer: string, list: string) => string;
-  credits: (author: string, url: string) => string;
+  credits: (author: string, instagram: string, github: string) => string;
   plusTitle: string;
   plusNoKitty: string;
   plusAlready: (group: string) => string;
@@ -101,7 +101,7 @@ const it: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> ha eliminato la cassa <b>${g}</b>. Da ora non scrivo più qui.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> ha annullato il pagamento di ${a} da ${f} a ${to}`,
   noticeOwes: (p, l) => `👉 Devono a ${p}: ${l}`,
-  credits: (a, u) => `Creato da <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Creato da ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "Questa cassa non esiste più.",
   plusAlready: (g) => `✨ La cassa «${g}» ha già Pari Plus per sempre.`,
@@ -162,7 +162,7 @@ const en: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> deleted the kitty <b>${g}</b>. I won't post here any more.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelled the ${a} payment from ${f} to ${to}`,
   noticeOwes: (p, l) => `👉 Owe ${p}: ${l}`,
-  credits: (a, u) => `Made by <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Made by ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "This kitty no longer exists.",
   plusAlready: (g) => `✨ The kitty «${g}» already has Pari Plus forever.`,
@@ -223,7 +223,7 @@ const es: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> eliminó el bote <b>${g}</b>. Ya no escribiré aquí.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> anuló el pago de ${a} de ${f} a ${to}`,
   noticeOwes: (p, l) => `👉 Deben a ${p}: ${l}`,
-  credits: (a, u) => `Creado por <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Creado por ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "Este bote ya no existe.",
   plusAlready: (g) => `✨ El bote «${g}» ya tiene Pari Plus para siempre.`,
@@ -284,7 +284,7 @@ const pt: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> excluiu a vaquinha <b>${g}</b>. Não vou mais escrever aqui.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> cancelou o pagamento de ${a} de ${f} para ${to}`,
   noticeOwes: (p, l) => `👉 Devem a ${p}: ${l}`,
-  credits: (a, u) => `Criado por <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Criado por ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "Esta vaquinha não existe mais.",
   plusAlready: (g) => `✨ A vaquinha «${g}» já tem Pari Plus para sempre.`,
@@ -345,7 +345,7 @@ const de: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> hat die Kasse <b>${g}</b> gelöscht. Ich schreibe hier nicht mehr.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> hat die Zahlung von ${a} von ${f} an ${to} storniert`,
   noticeOwes: (p, l) => `👉 Schulden ${p}: ${l}`,
-  credits: (a, u) => `Erstellt von <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Erstellt von ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "Diese Kasse gibt es nicht mehr.",
   plusAlready: (g) => `✨ Die Kasse «${g}» hat Pari Plus schon für immer.`,
@@ -406,7 +406,7 @@ const fr: BotTexts = {
   noticeKittyDeleted: (w, g) => `🗑 <b>${w}</b> a supprimé la cagnotte <b>${g}</b>. Je n'écrirai plus ici.`,
   noticePaymentCancelled: (w, f, to, a) => `↩️ <b>${w}</b> a annulé le paiement de ${a} de ${f} à ${to}`,
   noticeOwes: (p, l) => `👉 Doivent à ${p} : ${l}`,
-  credits: (a, u) => `Créé par <a href="${u}">${a}</a>`,
+  credits: (a, ig, gh) => `Créé par ${a} · <a href="${ig}">Instagram</a> · <a href="${gh}">GitHub</a>`,
   plusTitle: "Pari Plus",
   plusNoKitty: "Cette cagnotte n'existe plus.",
   plusAlready: (g) => `✨ La cagnotte «${g}» a déjà Pari Plus pour toujours.`,
