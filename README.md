@@ -33,10 +33,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/user-attachments/assets/eac87c35-eaa2-4eb2-85d0-ec6fcda1753b"><img src="docs/promo/pari-story.gif" width="300" alt="Pari in 15 seconds"></a>
+  <a href="https://github.com/user-attachments/assets/ca6d004a-2914-4535-a94d-6660588161b7"><img src="docs/promo/pari-story.gif" width="300" alt="Pari in 17 seconds"></a>
 </p>
 
-<p align="center"><sub>▶️ Pari in 15 seconds · <a href="https://github.com/emanueletech/pari/raw/main/docs/promo/pari-story.mp4">download the video</a></sub></p>
+<p align="center"><sub>▶️ Pari in 17 seconds · <a href="https://github.com/emanueletech/pari/raw/main/docs/promo/pari-story.mp4">download the video</a></sub></p>
 
 Pari adapts to wide screens too: on the unfolded inner display of foldable phones such as iPhone Duo it uses the full width, and in landscape it switches to two columns. It follows Telegram's theme and safe areas, so nothing ends up under the camera or the fold.
 
