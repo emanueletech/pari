@@ -102,6 +102,15 @@ export function openTelegramLink(url: string): void {
   else globalThis.open(url, "_blank");
 }
 
+/**
+ * "Add Pari to a group": Telegram shows its group picker. In the desktop apps (Telegram Desktop and
+ * Telegram for macOS) the Mini App window stays on top and hides the picker, so Pari steps aside there.
+ */
+export function openAddToGroup(url: string): void {
+  openTelegramLink(url);
+  if (insideTelegram && w && (w.platform === "tdesktop" || w.platform === "macos")) setTimeout(() => w?.close?.(), 350);
+}
+
 export function canShareMessage(): boolean {
   return !!w?.shareMessage && insideTelegram && w.isVersionAtLeast("8.0");
 }

@@ -4,7 +4,7 @@ import { useRef, useState } from "preact/hooks";
 import { TUTORIAL, TUTORIAL_STEPS } from "../../../shared/tutorial";
 import { useI18n } from "../i18n";
 import { addAnyGroupLink, useStore } from "../store";
-import { haptic, openTelegramLink } from "../tg";
+import { haptic, openAddToGroup } from "../tg";
 import { MainAction } from "../ui";
 
 export function TutorialCards({ compact }: { compact?: boolean }) {
@@ -52,7 +52,7 @@ export function TutorialCards({ compact }: { compact?: boolean }) {
           {tt.next}
         </button>
       </div>
-      <button class="btn tint block" style={{ marginTop: "12px" }} onClick={() => (haptic.tap(), openTelegramLink(addAnyGroupLink()))}>
+      <button class="btn tint block" style={{ marginTop: "12px" }} onClick={() => (haptic.tap(), openAddToGroup(addAnyGroupLink()))}>
         {tt.addToGroup}
       </button>
     </div>

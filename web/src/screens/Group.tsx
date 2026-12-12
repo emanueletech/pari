@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { labelEmoji, labelName } from "../labels";
 import { shareCard } from "../share";
 import { addToGroupLink, useStore } from "../store";
-import { confirm, copyText, haptic, insideTelegram, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, copyText, haptic, insideTelegram, openAddToGroup, requestWriteAccess } from "../tg";
 import { WhatsAppButton } from "../ShareSheet";
 import { Avatar, Icon, MainAction, Mascot, Section, useToast } from "../ui";
 
@@ -231,7 +231,7 @@ export function Group({ id }: { id: string }) {
                         class="btn soft sm"
                         onClick={() => {
                           setLastAdded(null);
-                          openTelegramLink(addToGroupLink(st.invite));
+                          openAddToGroup(addToGroupLink(st.invite));
                         }}
                       >
                         <Icon name="bell" size={16} /> {t("alwaysTell")}

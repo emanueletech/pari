@@ -7,7 +7,7 @@ import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
 import { addToGroupLink, BOT_USERNAME, useStore } from "../store";
 import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
-import { confirm, copyText, haptic, insideTelegram, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
+import { confirm, copyText, haptic, insideTelegram, openAddToGroup, openInvoice, openLink, requestWriteAccess } from "../tg";
 import { personalLink, webToken } from "../web";
 import { TelegramLogin } from "../TelegramLogin";
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
@@ -230,7 +230,7 @@ export function Settings({ id }: { id?: string }) {
                   <Switch on={st.chat.notify} onChange={setNotify} label={t("groupNewsNotify")} />
                 </div>
                 <div class="btns pad" style={{ paddingTop: "4px" }}>
-                  <button class="btn soft sm" onClick={() => openTelegramLink(addToGroupLink(st.invite))}>
+                  <button class="btn soft sm" onClick={() => openAddToGroup(addToGroupLink(st.invite))}>
                     {t("groupNewsChange")}
                   </button>
                   <button class="btn soft sm" onClick={unlink}>
@@ -240,7 +240,7 @@ export function Settings({ id }: { id?: string }) {
               </>
             ) : (
               <div class="pad">
-                <button class="btn tint block" onClick={() => (haptic.tap(), openTelegramLink(addToGroupLink(st.invite)))}>
+                <button class="btn tint block" onClick={() => (haptic.tap(), openAddToGroup(addToGroupLink(st.invite)))}>
                   <Icon name="bell" /> {t("groupNewsAdd")}
                 </button>
               </div>
