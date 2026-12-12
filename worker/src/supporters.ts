@@ -76,7 +76,7 @@ export function supportersSvg(list: { tier: Tier; name: string | null }[], lang:
 
   const others = list.filter((s) => s.tier === "star" || !s.name).length;
   y += 34;
-  const foot = list.length === 0 ? `${tx.empty} · pari.printzone3d.com` : others ? `${tx.others(others)} · pari.printzone3d.com` : "pari.printzone3d.com";
+  const foot = list.length === 0 ? `${tx.empty} · pari.emanueletech.com` : others ? `${tx.others(others)} · pari.emanueletech.com` : "pari.emanueletech.com";
   parts.push(`<text x="36" y="${y}" fill="${SOFT}" font-size="15">${xml(foot)}</text>`);
   const h = y + 30;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" font-family="Figtree, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-label="${xml(tx.title)}">

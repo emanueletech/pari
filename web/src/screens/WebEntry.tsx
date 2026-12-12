@@ -88,7 +88,7 @@ function HaveLink({ onDone }: { onDone: () => void }) {
     <div class="section" style={{ marginTop: "16px" }}>
       <div class="field">
         <label for="web-link">{t("webHaveLink")}</label>
-        <input id="web-link" value={text} autoComplete="off" autoCapitalize="off" spellcheck={false} placeholder="https://pari.printzone3d.com/#k=…" onInput={(e) => (setText(e.currentTarget.value), setBad(false))} />
+        <input id="web-link" value={text} autoComplete="off" autoCapitalize="off" spellcheck={false} placeholder="https://pari.emanueletech.com/#k=…" onInput={(e) => (setText(e.currentTarget.value), setBad(false))} />
       </div>
       {bad && <p class="err" style={{ margin: "0 16px 10px" }}>{t("webLinkInvalid")}</p>}
       <div class="btns pad" style={{ paddingTop: 0 }}>
