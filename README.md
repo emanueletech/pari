@@ -5,7 +5,7 @@
 [![CI](https://github.com/emanueletech/pari/actions/workflows/ci.yml/badge.svg)](https://github.com/emanueletech/pari/actions/workflows/ci.yml)
 [![License: AGPL-3.0 + attribution](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20attribution-1FA37A)](NOTICE)
 [![Telegram](https://img.shields.io/badge/Telegram-@PariCassaBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/PariCassaBot)
-[![Web](https://img.shields.io/badge/Web-pari.printzone3d.com-1FA37A)](https://pari.printzone3d.com)
+[![Web](https://img.shields.io/badge/Web-pari.emanueletech.com-1FA37A)](https://pari.emanueletech.com)
 
 **EN** · Pari keeps the shared kitty of a group on Telegram and WhatsApp: flatmates, couples, teams, trips. No sign-up and nothing to download.
 
@@ -54,7 +54,7 @@ Pari adapts to wide screens too: on the unfolded inner display of foldable phone
 | In a group | Nel gruppo scrivi `@PariCassaBot` e tocca «Apri Pari»: chi la apre entra nella stessa cassa | In the group type `@PariCassaBot` and tap “Open Pari”: everyone who opens it joins the same kitty |
 | From the bot | Apri [@PariCassaBot](https://t.me/PariCassaBot), crea una cassa e condividila nel gruppo | Open [@PariCassaBot](https://t.me/PariCassaBot), create a kitty and share it to the group |
 | People not on Telegram yet | Aggiungili per nome: prendono il loro posto quando aprono Pari | Add them by name: they take their place when they open Pari |
-| On WhatsApp | Apri [pari.printzone3d.com](https://pari.printzone3d.com), crea la cassa e condividi il link nel gruppo: ognuno sceglie il suo nome. Dopo ogni spesa il messaggio per il gruppo è già pronto | Open [pari.printzone3d.com](https://pari.printzone3d.com), create a kitty and share its link in the group: everyone picks their name. After each expense, the message for the group is ready to send |
+| On WhatsApp | Apri [pari.emanueletech.com](https://pari.emanueletech.com), crea la cassa e condividi il link nel gruppo: ognuno sceglie il suo nome. Dopo ogni spesa il messaggio per il gruppo è già pronto | Open [pari.emanueletech.com](https://pari.emanueletech.com), create a kitty and share its link in the group: everyone picks their name. After each expense, the message for the group is ready to send |
 
 **In the browser** · No account or password: Pari remembers the device, and a personal link (in Settings) signs you in on others. It can be added to the home screen like an app. Telegram and browser users can share the same kitty. Pari Plus is activated with Telegram Stars, also for kitties used from WhatsApp. / **Dal browser** · Niente account né password: Pari si ricorda del dispositivo e un link personale (nelle impostazioni) fa entrare dagli altri. Si può aggiungere alla schermata Home come un'app. Nella stessa cassa possono stare persone da Telegram e dal browser. Pari Plus si attiva con le Stelle di Telegram, anche per le casse usate da WhatsApp.
 
@@ -92,7 +92,7 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Pubblicazione / Deploy
 
-1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`. The config serves the official instance at `pari.printzone3d.com`: for your own copy, put your domain in `routes` and `APP_URL`, or remove both to use your workers.dev address (with `APP_URL` set, workers.dev redirects to it).
+1. Create the bot with [@BotFather](https://t.me/BotFather) and set `BOT_USERNAME` in `wrangler.jsonc`. The config serves the official instance at `pari.emanueletech.com`: for your own copy, put your domain in `routes` and `APP_URL`, or remove both to use your workers.dev address (with `APP_URL` set, workers.dev redirects to it).
 2. `npm run deploy`: Wrangler creates the `pari` D1 database on the first deploy. With Cloudflare Workers Builds, use `npx wrangler deploy --x-provision` as the deploy command.
 3. Set the bot token as a secret: `npx wrangler secret put BOT_TOKEN` (or in the dashboard, Settings → Variables and Secrets).
 4. Open `https://<your-worker-url>/setup` once: it sets the webhook, commands, descriptions in six languages and the menu button (`/setup?photo` also sets the mascot as the bot's profile photo). The daily job uses `APP_URL` for its links.
@@ -100,7 +100,7 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Sostenitori / Supporters
 
-<a href="https://pari.printzone3d.com/sostenitori"><img src="https://pari.printzone3d.com/supporters.svg" alt="Sostenitori di Pari" width="720"></a>
+<a href="https://pari.emanueletech.com/sostenitori"><img src="https://pari.emanueletech.com/supporters.svg" alt="Sostenitori di Pari" width="720"></a>
 
 Pari is free. If it helps you, buy it a coffee in Telegram Stars from **Settings → Buy Pari a coffee** in the app. Only supporters who choose to be listed appear here, and amounts are never shown.
 

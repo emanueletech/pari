@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,
-  "routes": [{ "pattern": "pari.printzone3d.com", "custom_domain": true }],
+  "routes": [{ "pattern": "pari.emanueletech.com", "custom_domain": true }],
   "observability": { "enabled": true },
   "assets": {
     "directory": "./dist",
@@ -23,6 +23,6 @@
   "triggers": { "crons": ["15 6 * * *"] },
   "vars": {
     "BOT_USERNAME": "PariCassaBot",
-    "APP_URL": "https://pari.printzone3d.com"
+    "APP_URL": "https://pari.emanueletech.com"
   }
 }
