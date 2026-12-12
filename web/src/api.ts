@@ -32,6 +32,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   webInvite: (invite: string) => call<WebInvite>("GET", `/web/invite/${invite}`),
+  webTelegram: (b: { auth: Record<string, unknown>; lang: string }) => call<{ token: string }>("POST", "/web/telegram", b),
   webStart: (b: { name?: string; lang: string; invite?: string; claim?: string }) => call<{ token: string; group: string | null }>("POST", "/web/start", b),
   bootstrap: () => call<Bootstrap>("GET", "/bootstrap"),
   updateMe: (b: Partial<Pick<Me, "paypal" | "revolut" | "iban" | "lang" | "listing">>) => call<Me>("PUT", "/me", b),

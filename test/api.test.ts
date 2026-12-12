@@ -1,3 +1,4 @@
+import { createHash, createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Bootstrap, GroupState } from "../shared/types";
 import { handleApi } from "../worker/src/api";
@@ -735,6 +736,38 @@ describe("Pari from a browser", () => {
     const remind = await web<{ text: string }>(g.data.token, "POST", `/groups/${gid}/share`, { kind: "remind", member: luca, format: "whatsapp" });
     expect(remind.data.text).toContain("Luca");
     expect(calls.slice(before).some((c) => c.method === "savePreparedInlineMessage")).toBe(false);
+  });
+
+  it("logs in with Telegram on the website and folds a browser-only identity into it", async () => {
+    const widget = (user: Record<string, string | number>, token = TOKEN) => {
+      const check = Object.keys(user).sort().map((k) => `${k}=${user[k]}`).join("\n");
+      const hash = createHmac("sha256", createHash("sha256").update(token).digest()).update(check).digest("hex");
+      return { ...user, hash };
+    };
+    const now = Math.floor(Date.now() / 1000);
+
+    // Sara started in the browser and made a kitty there.
+    const sara = await web(null, "POST", "/web/start", { name: "Sara", lang: "it" });
+    const kitty = await web<{ id: string }>(sara.data.token, "POST", "/groups", { name: "Calcetto", currency: "EUR", members: [] });
+
+    // Forged or stale data is refused.
+    expect((await web(null, "POST", "/web/telegram", { auth: widget({ id: 555, first_name: "Sara", auth_date: now }, "wrong:token"), lang: "it" })).status).toBe(401);
+    expect((await web(null, "POST", "/web/telegram", { auth: widget({ id: 555, first_name: "Sara", auth_date: now - 3 * 86400 }), lang: "it" })).status).toBe(401);
+    const tampered = { ...widget({ id: 555, first_name: "Sara", auth_date: now }), id: 1 };
+    expect((await web(null, "POST", "/web/telegram", { auth: tampered, lang: "it" })).status).toBe(401);
+
+    // Real login from the same browser: the kitty moves to her Telegram account.
+    const tg = await web<{ token: string }>(sara.data.token, "POST", "/web/telegram", { auth: widget({ id: 555, first_name: "Sara", username: "sara_r", auth_date: now }), lang: "it" });
+    expect(tg.status).toBe(200);
+    const boot = await web<Bootstrap>(tg.data.token, "GET", "/bootstrap");
+    expect(boot.data.me).toMatchObject({ id: 555, firstName: "Sara", username: "sara_r" });
+    expect(boot.data.groups.map((g) => g.name)).toContain("Calcetto");
+    // The same kitty in Telegram, with her as the member who created it.
+    const saraTg = { id: 555, name: "Sara" };
+    const st = (await api<GroupState>(saraTg, "GET", `/groups/${kitty.data.id}`)).data;
+    expect(st.members.find((m) => m.id === st.myMemberId)?.name).toBe("Sara");
+    // Her old browser secret now signs in as the Telegram account too.
+    expect((await web<Bootstrap>(sara.data.token, "GET", "/bootstrap")).data.me.id).toBe(555);
   });
 
   it("limits sign-ups from one network per day", async () => {

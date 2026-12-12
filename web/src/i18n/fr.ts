@@ -311,4 +311,10 @@ export const fr: Dict = {
   webLinkInvalid: "Ce n'est pas un lien personnel Pari.",
   plusViaTelegram: "Pas besoin d'être dans la cagnotte sur Telegram, et ça vaut aussi pour ceux sur WhatsApp.",
   plusActivateTelegram: "Activer avec Telegram",
+  webOr: "ou",
+  webTelegramLoginHint: "Avec Telegram, tu retrouves ici aussi les cagnottes que tu utilises dans le bot.",
+  webJoinTelegramHint: "Tu as Telegram ? Connecte-toi puis choisis ton prénom dans la cagnotte.",
+  tgLoginFailed: "Connexion avec Telegram impossible. Réessaie.",
+  tgLinkBody: "Relie Telegram : tes cagnottes d'ici et celles du bot deviennent les mêmes, et tu ne perds plus l'accès en changeant d'appareil.",
+  tgLinked: "Relié à Telegram en tant que {name}",
 };

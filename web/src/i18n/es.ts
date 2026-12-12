@@ -311,4 +311,10 @@ export const es: Dict = {
   webLinkInvalid: "Esto no es un enlace personal de Pari.",
   plusViaTelegram: "No hace falta estar en el bote en Telegram, y vale también para quien lo usa desde WhatsApp.",
   plusActivateTelegram: "Activar con Telegram",
+  webOr: "o",
+  webTelegramLoginHint: "Con Telegram encuentras aquí también los botes que usas en el bot.",
+  webJoinTelegramHint: "¿Tienes Telegram? Entra y luego elige tu nombre en el bote.",
+  tgLoginFailed: "No se pudo entrar con Telegram. Inténtalo de nuevo.",
+  tgLinkBody: "Vincula Telegram: los botes que usas aquí y los del bot pasan a ser los mismos, y no pierdes el acceso al cambiar de dispositivo.",
+  tgLinked: "Vinculado a Telegram como {name}",
 };

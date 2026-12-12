@@ -295,3 +295,10 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .brand-dark { display: none !important; }
 [data-scheme="dark"] .brand-light { display: none !important; }
 [data-scheme="dark"] .brand-dark { display: block !important; }
+
+/* Log in with Telegram (Telegram's own button, inside its iframe) */
+.tg-login-box { display: flex; justify-content: center; min-height: 44px; }
+.tg-login-box[aria-busy="true"] { opacity: .5; pointer-events: none; }
+.or-sep { display: flex; align-items: center; gap: 10px; color: var(--hint); font-size: 13px; margin: 18px 4px 12px; }
+.or-sep::before, .or-sep::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--hint) 30%, transparent); }
+.linked-tg { display: flex; align-items: center; gap: 8px; font-size: 15px; }

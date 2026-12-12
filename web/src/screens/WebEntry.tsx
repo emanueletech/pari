@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { useI18n, type T } from "../i18n";
 import { Avatar, Mascot, Section } from "../ui";
 import { isStandalone, setWebToken, tokenFromText } from "../web";
+import { TelegramLogin } from "../TelegramLogin";
 
 const NEW = "__new__";
 
@@ -132,6 +133,9 @@ export function WebWelcome({ onDone }: { onDone: () => void }) {
       <button class="btn primary block" disabled={busy || !name.trim()} onClick={go}>
         {busy ? "…" : t("webStart")}
       </button>
+      <div class="or-sep">{t("webOr")}</div>
+      <TelegramLogin onDone={onDone} />
+      <p class="center muted" style={{ fontSize: "13px", margin: "6px 12px 0" }}>{t("webTelegramLoginHint")}</p>
       <HaveLink onDone={onDone} />
       <NotAffiliated />
     </div>
@@ -211,6 +215,9 @@ export function WebJoin({ invite, onDone, onInvalid }: { invite: string; onDone:
           {busy ? "…" : label}
         </button>
       </div>
+      <div class="or-sep">{t("webOr")}</div>
+      <TelegramLogin onDone={onDone} />
+      <p class="center muted" style={{ fontSize: "13px", margin: "6px 12px 0" }}>{t("webJoinTelegramHint")}</p>
       <NotAffiliated />
     </div>
   );

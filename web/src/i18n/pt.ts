@@ -311,4 +311,10 @@ export const pt: Dict = {
   webLinkInvalid: "Isso não é um link pessoal do Pari.",
   plusViaTelegram: "Não precisa estar na vaquinha no Telegram, e vale também para quem usa pelo WhatsApp.",
   plusActivateTelegram: "Ativar com o Telegram",
+  webOr: "ou",
+  webTelegramLoginHint: "Com o Telegram você encontra aqui também as vaquinhas que usa no bot.",
+  webJoinTelegramHint: "Tem Telegram? Entre e depois escolha seu nome na vaquinha.",
+  tgLoginFailed: "Não foi possível entrar com o Telegram. Tente de novo.",
+  tgLinkBody: "Vincule o Telegram: as vaquinhas daqui e as do bot passam a ser as mesmas, e você não perde o acesso ao trocar de aparelho.",
+  tgLinked: "Vinculado ao Telegram como {name}",
 };

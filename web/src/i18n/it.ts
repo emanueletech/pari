@@ -311,4 +311,10 @@ export const it: Dict = {
   webLinkInvalid: "Questo non è un link personale di Pari.",
   plusViaTelegram: "Non serve essere nella cassa su Telegram, e vale anche per chi la usa da WhatsApp.",
   plusActivateTelegram: "Attiva con Telegram",
+  webOr: "oppure",
+  webTelegramLoginHint: "Con Telegram ritrovi qui anche le casse che usi nel bot.",
+  webJoinTelegramHint: "Hai Telegram? Accedi e poi scegli il tuo nome nella cassa.",
+  tgLoginFailed: "Accesso con Telegram non riuscito. Riprova.",
+  tgLinkBody: "Collega Telegram: le casse che usi qui e quelle del bot diventano le stesse, e non perdi l'accesso cambiando dispositivo.",
+  tgLinked: "Collegato a Telegram come {name}",
 };

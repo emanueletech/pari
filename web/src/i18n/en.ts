@@ -309,6 +309,12 @@ export const en = {
   webLinkInvalid: "That's not a Pari personal link.",
   plusViaTelegram: "You don't need to be in the kitty on Telegram, and it also works for WhatsApp users.",
   plusActivateTelegram: "Activate with Telegram",
+  webOr: "or",
+  webTelegramLoginHint: "With Telegram you'll also find here the kitties you use in the bot.",
+  webJoinTelegramHint: "On Telegram? Log in, then pick your name in the kitty.",
+  tgLoginFailed: "Telegram login failed. Try again.",
+  tgLinkBody: "Link Telegram: the kitties you use here and in the bot become the same, and you never lose access when you change device.",
+  tgLinked: "Linked to Telegram as {name}",
 };
 
 export type Dict = typeof en;

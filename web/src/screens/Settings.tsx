@@ -9,6 +9,7 @@ import { addToGroupLink, BOT_USERNAME, useStore } from "../store";
 import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
 import { confirm, copyText, haptic, insideTelegram, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
 import { personalLink, webToken } from "../web";
+import { TelegramLogin } from "../TelegramLogin";
 import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
@@ -342,6 +343,16 @@ export function Settings({ id }: { id?: string }) {
       {!insideTelegram && webToken() && (
         <Section head={t("accessHead")}>
           <div class="pad">
+            {me.id > 0 ? (
+              <p class="linked-tg" style={{ margin: "0 0 10px" }}>
+                <img src="/brands/telegram.svg" width={18} height={18} alt="" /> {t("tgLinked", { name: me.username ? `@${me.username}` : me.firstName })}
+              </p>
+            ) : (
+              <div style={{ marginBottom: "14px" }}>
+                <p class="muted" style={{ margin: "0 0 8px", fontSize: "14px" }}>{t("tgLinkBody")}</p>
+                <TelegramLogin onDone={() => location.reload()} />
+              </div>
+            )}
             <p class="muted" style={{ margin: 0, fontSize: "14px" }}>{t("accessBody", { name: me.firstName })}</p>
             <div class="access-link">{personalLink(webToken()!)}</div>
             <button class="btn tint sm" onClick={async () => (await copyText(personalLink(webToken()!))) && toast(t("accessCopied"))}>

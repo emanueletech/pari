@@ -3,7 +3,7 @@ import { pickLang, type GroupState } from "../../shared/types";
 import { categoryEmoji } from "../../shared/categories";
 import { FX_CURRENCIES, PLUS_PERIOD_SECONDS, PLUS_PRICES, TIP_AMOUNTS } from "../../shared/plus";
 import { readReceipt } from "./receipt";
-import { isWebUser, validateInitData, type InitData } from "./auth";
+import { isWebUser, validateInitData, verifyLoginWidget, type InitData } from "./auth";
 import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
 import { HttpError, Service } from "./service";
@@ -28,7 +28,7 @@ export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot):
   try {
     // Pari from a plain browser: these two need no identity yet.
     if (url.pathname.startsWith("/api/web/")) {
-      const res = await webPublic(req, url.pathname.slice(8), body, svc);
+      const res = await webPublic(req, url.pathname.slice(8), body, svc, env);
       if (res) return res;
     }
     const init = await authenticate(req, env, svc);
@@ -58,11 +58,22 @@ async function authenticate(req: Request, env: Env, svc: Service): Promise<InitD
   return { user, chatInstance: null, chatType: null, startParam: start && /^g_[A-Za-z0-9_-]{6,32}$/.test(start) ? start : null, authDate: Math.floor(Date.now() / 1000) };
 }
 
-async function webPublic(req: Request, path: string, body: Record<string, unknown>, svc: Service): Promise<Response | null> {
+async function webPublic(req: Request, path: string, body: Record<string, unknown>, svc: Service, env: Env): Promise<Response | null> {
   const seg = path.split("/").filter(Boolean);
   if (req.method === "GET" && seg[0] === "invite" && seg[1]) {
     const info = await svc.inviteInfo(seg[1]);
     return info ? json(info) : json({ error: "group" }, 404);
+  }
+  if (req.method === "POST" && seg[0] === "telegram") {
+    // "Log in with Telegram" on the website. A browser-only identity already on this device is folded in.
+    const raw = body.auth && typeof body.auth === "object" ? (body.auth as Record<string, unknown>) : {};
+    const user = await verifyLoginWidget(raw, env.BOT_TOKEN);
+    if (!user) throw new HttpError(401, "telegram_login");
+    await svc.upsertUser({ ...user, language_code: typeof body.lang === "string" ? body.lang : undefined });
+    const auth = req.headers.get("authorization") ?? "";
+    const current = auth.startsWith("web ") ? await svc.webUser(auth.slice(4).trim()) : null;
+    if (current && current.id < 0) await svc.mergeWebUser(current.id, user.id);
+    return json({ token: await svc.createWebSession(user.id) });
   }
   if (req.method === "POST" && seg[0] === "start") {
     const lang = pickLang(typeof body.lang === "string" ? body.lang : undefined);

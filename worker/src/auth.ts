@@ -108,3 +108,31 @@ export async function sha256(text: string): Promise<string> {
 export function isWebUser(userId: number | null | undefined): boolean {
   return typeof userId === "number" && userId < 0;
 }
+
+
+/**
+ * Data from the Telegram Login Widget on the website (core.telegram.org/widgets/login):
+ * HMAC-SHA256 of the sorted fields, keyed with SHA-256 of the bot token. Valid for a day.
+ */
+export async function verifyLoginWidget(data: Record<string, unknown>, botToken: string, maxAgeSeconds = 86400): Promise<TgUser | null> {
+  const hash = typeof data.hash === "string" ? data.hash : "";
+  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  const check = Object.keys(data)
+    .filter((k) => k !== "hash" && data[k] !== undefined && data[k] !== null)
+    .sort()
+    .map((k) => `${k}=${data[k]}`)
+    .join("\n");
+  const secret = await crypto.subtle.digest("SHA-256", enc.encode(botToken));
+  if (!safeEqual(toHex(await hmac(secret, check)), hash)) return null;
+  const authDate = Number(data.auth_date);
+  if (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > maxAgeSeconds) return null;
+  const id = Number(data.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || typeof data.first_name !== "string") return null;
+  return {
+    id,
+    first_name: data.first_name,
+    last_name: typeof data.last_name === "string" ? data.last_name : undefined,
+    username: typeof data.username === "string" ? data.username : undefined,
+    photo_url: typeof data.photo_url === "string" ? data.photo_url : undefined,
+  };
+}

@@ -163,17 +163,43 @@ export class Service {
     return { userId, token };
   }
 
+  /** A browser session for an existing person (e.g. someone who signed in with Telegram on the website). */
+  async createWebSession(userId: number): Promise<string> {
+    const token = randomId(24);
+    await this.db.prepare(`INSERT INTO web_sessions (token_hash, user_id) VALUES (?, ?)`).bind(await sha256(token), userId).run();
+    return token;
+  }
+
+  /**
+   * A browser-only person signs in with Telegram: their kitties, history and devices move to the Telegram account.
+   * Kitties where both already have a seat keep both seats (nothing is merged inside a kitty).
+   */
+  async mergeWebUser(webId: number, tgId: number): Promise<void> {
+    if (webId >= 0 || tgId <= 0) return;
+    const db = this.db;
+    await db.batch([
+      db.prepare(`UPDATE members SET user_id = ? WHERE user_id = ? AND group_id NOT IN (SELECT group_id FROM members WHERE user_id = ?)`).bind(tgId, webId, tgId),
+      db.prepare(`UPDATE groups SET created_by = ? WHERE created_by = ?`).bind(tgId, webId),
+      db.prepare(`UPDATE expenses SET created_by = ? WHERE created_by = ?`).bind(tgId, webId),
+      db.prepare(`UPDATE payments SET created_by = ? WHERE created_by = ?`).bind(tgId, webId),
+      db.prepare(`UPDATE recurring SET created_by = ? WHERE created_by = ?`).bind(tgId, webId),
+      db.prepare(`UPDATE activity SET user_id = ? WHERE user_id = ?`).bind(tgId, webId),
+      db.prepare(`UPDATE web_sessions SET user_id = ? WHERE user_id = ?`).bind(tgId, webId),
+    ]);
+  }
+
   /** The person behind a web secret, shaped like Telegram's user so the rest of the code is shared. */
   async webUser(token: string): Promise<TgUser | null> {
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
     const hash = await sha256(token);
     const r = await this.db
-      .prepare(`SELECT u.id, u.first_name, u.lang, s.seen_at FROM web_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`)
+      .prepare(`SELECT u.id, u.first_name, u.last_name, u.username, u.photo_url, u.can_dm, u.lang, s.seen_at FROM web_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`)
       .bind(hash)
-      .first<{ id: number; first_name: string; lang: string; seen_at: string }>();
+      .first<{ id: number; first_name: string; last_name: string | null; username: string | null; photo_url: string | null; can_dm: number; lang: string; seen_at: string }>();
     if (!r) return null;
     if (r.seen_at.slice(0, 10) !== today()) await this.db.prepare(`UPDATE web_sessions SET seen_at = datetime('now') WHERE token_hash = ?`).bind(hash).run();
-    return { id: r.id, first_name: r.first_name, language_code: r.lang };
+    // Everything already stored, so signing in from a browser never wipes what Telegram told us.
+    return { id: r.id, first_name: r.first_name, last_name: r.last_name ?? undefined, username: r.username ?? undefined, photo_url: r.photo_url ?? undefined, allows_write_to_pm: r.can_dm === 1, language_code: r.lang };
   }
 
   /** What the "Who are you?" page shows before the visitor has an identity. Needs the secret invite code. */

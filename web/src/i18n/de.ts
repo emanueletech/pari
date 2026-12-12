@@ -311,4 +311,10 @@ export const de: Dict = {
   webLinkInvalid: "Das ist kein persönlicher Pari-Link.",
   plusViaTelegram: "Du musst in Telegram nicht Teil der Kasse sein, und es gilt auch für WhatsApp-Nutzer.",
   plusActivateTelegram: "Mit Telegram aktivieren",
+  webOr: "oder",
+  webTelegramLoginHint: "Mit Telegram findest du hier auch die Kassen, die du im Bot nutzt.",
+  webJoinTelegramHint: "Du hast Telegram? Melde dich an und wähle dann deinen Namen in der Kasse.",
+  tgLoginFailed: "Anmeldung mit Telegram fehlgeschlagen. Versuch es nochmal.",
+  tgLinkBody: "Verbinde Telegram: Deine Kassen hier und im Bot werden dieselben, und du verlierst den Zugang beim Gerätewechsel nicht.",
+  tgLinked: "Mit Telegram verbunden als {name}",
 };
