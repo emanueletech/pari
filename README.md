@@ -5,22 +5,25 @@
 [![CI](https://github.com/emanueletech/pari/actions/workflows/ci.yml/badge.svg)](https://github.com/emanueletech/pari/actions/workflows/ci.yml)
 [![License: AGPL-3.0 + attribution](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20attribution-1FA37A)](NOTICE)
 [![Telegram](https://img.shields.io/badge/Telegram-@PariCassaBot-26A5E4?logo=telegram&logoColor=white)](https://t.me/PariCassaBot)
+[![Web](https://img.shields.io/badge/Web-pari.printzone3d.com-1FA37A)](https://pari.printzone3d.com)
 
-**EN** · Pari keeps the shared kitty of a group inside Telegram: flatmates, couples, teams, trips. No sign-up and nothing to download.
+**EN** · Pari keeps the shared kitty of a group on Telegram and WhatsApp: flatmates, couples, teams, trips. No sign-up and nothing to download.
 
 - Add an expense in two taps, split equally, by shares or by exact amounts
 - Rent and bills that repeat every month on their own
 - Smart settle: the fewest transfers that make everyone even
 - Pay in one tap with PayPal.me, Revolut.me or a copyable IBAN; the receiver confirms
 - Gentle reminders, a full history with undo, six languages
+- On WhatsApp: share the kitty's link, everyone picks their name; after each expense the message for the group is ready to send
 
-**IT** · Pari tiene la cassa comune di un gruppo dentro Telegram: coinquilini, coppie, squadre, viaggi. Niente registrazioni, niente app da scaricare.
+**IT** · Pari tiene la cassa comune di un gruppo su Telegram e su WhatsApp: coinquilini, coppie, squadre, viaggi. Niente registrazioni, niente app da scaricare.
 
 - Aggiungi una spesa in due tocchi, divisa in parti uguali, per quote o per importi
 - Affitto e bollette che si ripetono da soli ogni mese
 - Saldo intelligente: il minor numero di bonifici per tornare pari
 - Paghi con un tocco tramite PayPal.me, Revolut.me o IBAN da copiare; chi riceve conferma
 - Promemoria gentili, cronologia completa con annullamento, sei lingue
+- Su WhatsApp: condividi il link della cassa, ognuno sceglie il suo nome; dopo ogni spesa il messaggio per il gruppo è già pronto
 
 <p align="center">
   <img src="docs/screenshots/outer-gruppo.png" width="200" alt="Kitty">
@@ -51,6 +54,9 @@ Pari adapts to wide screens too: on the unfolded inner display of foldable phone
 | In a group | Nel gruppo scrivi `@PariCassaBot` e tocca «Apri Pari»: chi la apre entra nella stessa cassa | In the group type `@PariCassaBot` and tap “Open Pari”: everyone who opens it joins the same kitty |
 | From the bot | Apri [@PariCassaBot](https://t.me/PariCassaBot), crea una cassa e condividila nel gruppo | Open [@PariCassaBot](https://t.me/PariCassaBot), create a kitty and share it to the group |
 | People not on Telegram yet | Aggiungili per nome: prendono il loro posto quando aprono Pari | Add them by name: they take their place when they open Pari |
+| On WhatsApp | Apri [pari.printzone3d.com](https://pari.printzone3d.com), crea la cassa e condividi il link nel gruppo: ognuno sceglie il suo nome. Dopo ogni spesa il messaggio per il gruppo è già pronto | Open [pari.printzone3d.com](https://pari.printzone3d.com), create a kitty and share its link in the group: everyone picks their name. After each expense, the message for the group is ready to send |
+
+**In the browser** · No account or password: Pari remembers the device, and a personal link (in Settings) signs you in on others. It can be added to the home screen like an app. Telegram and browser users can share the same kitty. Pari Plus is activated with Telegram Stars, also for kitties used from WhatsApp. / **Dal browser** · Niente account né password: Pari si ricorda del dispositivo e un link personale (nelle impostazioni) fa entrare dagli altri. Si può aggiungere alla schermata Home come un'app. Nella stessa cassa possono stare persone da Telegram e dal browser. Pari Plus si attiva con le Stelle di Telegram, anche per le casse usate da WhatsApp.
 
 The bot never needs to be a member of the group. The kitty is tied to the chat through the `chat_instance` that Telegram passes to a Mini App opened from a link, and every message in the group is a card shared by a person.
 
@@ -112,3 +118,5 @@ GNU AGPL v3 con un termine di attribuzione: ogni copia, anche ospitata su un ser
 lasciare visibili i crediti "Pari · creato da Emanuele Tech" nell'app e nel messaggio /start
 del bot, e deve pubblicare il proprio codice. Per toglierli serve una
 [licenza commerciale](COMMERCIAL.md).
+
+<sub>Pari is not affiliated with Telegram or WhatsApp. Names and logos belong to their respective owners. / Pari non è affiliato a Telegram né a WhatsApp.</sub>
