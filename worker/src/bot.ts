@@ -1,4 +1,5 @@
 // Bot side: webhook updates, self-configuration and messages sent on behalf of the app.
+import { plusInvoice } from "./plus";
 import { formatMoney } from "../../shared/money";
 import { LANGS, pickLang, type GroupState, type Lang } from "../../shared/types";
 import { webhookSecret } from "./auth";
@@ -207,6 +208,20 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
     if (cmd === "/aiuto" || cmd === "/help") {
       await sendTutorial(env, bot, m.chat.id, lang, 1);
       if (m.chat.type !== "private") await tidy(env, bot, svc, m, lang);
+    } else if (m.chat.type === "private" && cmd === "/start" && /^plus_[A-Za-z0-9_-]{6,32}$/.test(payload) && m.from) {
+      // From the browser's "Activate with Telegram": the two Stars invoices for that kitty.
+      const g = await svc.plusTarget(payload.slice(5));
+      if (!g) await bot.tryMessage(m.chat.id, t.plusNoKitty);
+      else if (g.forever) await bot.tryMessage(m.chat.id, t.plusAlready(escapeHtml(g.name)));
+      else {
+        const [month, forever] = await Promise.all([
+          plusInvoice(bot, t, payload.slice(5), g.name, "month", m.from.id),
+          plusInvoice(bot, t, payload.slice(5), g.name, "forever", m.from.id),
+        ]);
+        await bot.tryMessage(m.chat.id, t.plusOffer(escapeHtml(g.name)), {
+          reply_markup: { inline_keyboard: [[{ text: t.plusMonthButton, url: month }], [{ text: t.plusForeverButton, url: forever }]] },
+        });
+      }
     } else if (m.chat.type === "private" && cmd === "/start") {
       // The credits line is required by NOTICE (AGPL 7(b)).
       await bot.tryMessage(m.chat.id, `${t.welcome(escapeHtml(m.from?.first_name ?? ""))}\n\n${t.credits(CREDITS.author, CREDITS.url)}`, {

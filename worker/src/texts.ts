@@ -33,6 +33,11 @@ export interface BotTexts {
   noticeOwes: (payer: string, list: string) => string;
   credits: (author: string, url: string) => string;
   plusTitle: string;
+  plusNoKitty: string;
+  plusAlready: (group: string) => string;
+  plusOffer: (group: string) => string;
+  plusMonthButton: string;
+  plusForeverButton: string;
   plusDescMonth: (group: string) => string;
   plusDescForever: (group: string) => string;
   tipTitle: string;
@@ -98,6 +103,11 @@ const it: BotTexts = {
   noticeOwes: (p, l) => `👉 Devono a ${p}: ${l}`,
   credits: (a, u) => `Creato da <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "Questa cassa non esiste più.",
+  plusAlready: (g) => `✨ La cassa «${g}» ha già Pari Plus per sempre.`,
+  plusOffer: (g) => `✨ <b>Pari Plus per «${g}»</b>\nScontrini in foto, spese in altre valute ed etichette personalizzate, per tutta la cassa (anche chi la usa da WhatsApp).\n\nNon serve essere nella cassa su Telegram: scegli e paga con le Stelle.`,
+  plusMonthButton: "100 ⭐ al mese",
+  plusForeverButton: "300 ⭐ per sempre",
   plusDescMonth: (g) => `Pari Plus per la cassa «${g}» per un mese, si rinnova da solo: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
   plusDescForever: (g) => `Pari Plus per sempre sulla cassa «${g}»: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
   tipTitle: "Un caffè per Pari",
@@ -154,6 +164,11 @@ const en: BotTexts = {
   noticeOwes: (p, l) => `👉 Owe ${p}: ${l}`,
   credits: (a, u) => `Made by <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "This kitty no longer exists.",
+  plusAlready: (g) => `✨ The kitty «${g}» already has Pari Plus forever.`,
+  plusOffer: (g) => `✨ <b>Pari Plus for «${g}»</b>\nReceipt photos, expenses in other currencies and custom labels, for the whole kitty (WhatsApp users included).\n\nYou don't need to be in the kitty on Telegram: pick a plan and pay with Stars.`,
+  plusMonthButton: "100 ⭐ a month",
+  plusForeverButton: "300 ⭐ forever",
   plusDescMonth: (g) => `Pari Plus for the kitty «${g}» for one month, renews by itself: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
   plusDescForever: (g) => `Pari Plus forever on the kitty «${g}»: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
   tipTitle: "A coffee for Pari",
@@ -210,6 +225,11 @@ const es: BotTexts = {
   noticeOwes: (p, l) => `👉 Deben a ${p}: ${l}`,
   credits: (a, u) => `Creado por <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "Este bote ya no existe.",
+  plusAlready: (g) => `✨ El bote «${g}» ya tiene Pari Plus para siempre.`,
+  plusOffer: (g) => `✨ <b>Pari Plus para «${g}»</b>\nTickets en foto, gastos en otras monedas y etiquetas propias, para todo el bote (también quien lo usa desde WhatsApp).\n\nNo hace falta estar en el bote en Telegram: elige y paga con Estrellas.`,
+  plusMonthButton: "100 ⭐ al mes",
+  plusForeverButton: "300 ⭐ para siempre",
   plusDescMonth: (g) => `Pari Plus para el bote «${g}» durante un mes, se renueva solo: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
   plusDescForever: (g) => `Pari Plus para siempre en el bote «${g}»: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
   tipTitle: "Un café para Pari",
@@ -266,6 +286,11 @@ const pt: BotTexts = {
   noticeOwes: (p, l) => `👉 Devem a ${p}: ${l}`,
   credits: (a, u) => `Criado por <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "Esta vaquinha não existe mais.",
+  plusAlready: (g) => `✨ A vaquinha «${g}» já tem Pari Plus para sempre.`,
+  plusOffer: (g) => `✨ <b>Pari Plus para «${g}»</b>\nRecibos em foto, despesas em outras moedas e etiquetas próprias, para toda a vaquinha (inclusive quem usa pelo WhatsApp).\n\nNão precisa estar na vaquinha no Telegram: escolha e pague com Estrelas.`,
+  plusMonthButton: "100 ⭐ por mês",
+  plusForeverButton: "300 ⭐ para sempre",
   plusDescMonth: (g) => `Pari Plus para a vaquinha «${g}» por um mês, renova sozinho: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
   plusDescForever: (g) => `Pari Plus para sempre na vaquinha «${g}»: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
   tipTitle: "Um café para o Pari",
@@ -322,6 +347,11 @@ const de: BotTexts = {
   noticeOwes: (p, l) => `👉 Schulden ${p}: ${l}`,
   credits: (a, u) => `Erstellt von <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "Diese Kasse gibt es nicht mehr.",
+  plusAlready: (g) => `✨ Die Kasse «${g}» hat Pari Plus schon für immer.`,
+  plusOffer: (g) => `✨ <b>Pari Plus für «${g}»</b>\nBelegfotos, Ausgaben in anderen Währungen und eigene Etiketten, für die ganze Kasse (auch für alle, die sie über WhatsApp nutzen).\n\nDu musst in Telegram nicht Teil der Kasse sein: Wähle und zahle mit Sternen.`,
+  plusMonthButton: "100 ⭐ im Monat",
+  plusForeverButton: "300 ⭐ für immer",
   plusDescMonth: (g) => `Pari Plus für die Kasse «${g}» für einen Monat, verlängert sich selbst: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
   plusDescForever: (g) => `Pari Plus für immer für die Kasse «${g}»: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
   tipTitle: "Ein Kaffee für Pari",
@@ -378,6 +408,11 @@ const fr: BotTexts = {
   noticeOwes: (p, l) => `👉 Doivent à ${p} : ${l}`,
   credits: (a, u) => `Créé par <a href="${u}">${a}</a>`,
   plusTitle: "Pari Plus",
+  plusNoKitty: "Cette cagnotte n'existe plus.",
+  plusAlready: (g) => `✨ La cagnotte «${g}» a déjà Pari Plus pour toujours.`,
+  plusOffer: (g) => `✨ <b>Pari Plus pour «${g}»</b>\nTickets en photo, dépenses en d'autres devises et étiquettes perso, pour toute la cagnotte (y compris ceux qui l'utilisent depuis WhatsApp).\n\nPas besoin d'être dans la cagnotte sur Telegram : choisis et paie en Étoiles.`,
+  plusMonthButton: "100 ⭐ par mois",
+  plusForeverButton: "300 ⭐ pour toujours",
   plusDescMonth: (g) => `Pari Plus pour la cagnotte « ${g} » pendant un mois, renouvelé automatiquement : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
   plusDescForever: (g) => `Pari Plus pour toujours sur la cagnotte « ${g} » : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
   tipTitle: "Un café pour Pari",

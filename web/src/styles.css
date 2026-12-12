@@ -288,3 +288,4 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 @media (min-width: 760px) {
   body:has(.cols) .web-top { padding-left: max(8px, calc((100vw - 1040px) / 2 + 14px)); }
 }
+.btn.tg-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); }

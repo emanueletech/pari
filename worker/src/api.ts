@@ -7,6 +7,7 @@ import { isWebUser, validateInitData, type InitData } from "./auth";
 import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
 import type { Env } from "./env";
 import { HttpError, Service } from "./service";
+import { plusInvoice } from "./plus";
 import { Bot, escapeHtml } from "./telegram";
 import { TEXTS } from "./texts";
 
@@ -40,6 +41,10 @@ export async function handleApi(req: Request, env: Env, svc: Service, bot: Bot):
   }
 }
 
+
+export function isOwner(env: Env, userId: number): boolean {
+  return (env.PLUS_OWNERS ?? "").split(",").map((x) => Number(x.trim())).includes(userId);
+}
 
 /** Telegram users send the Mini App's signed launch data; browser users send their secret. */
 async function authenticate(req: Request, env: Env, svc: Service): Promise<InitData | null> {
@@ -89,6 +94,8 @@ async function webPublic(req: Request, path: string, body: Record<string, unknow
 async function route(method: string, path: string, init: InitData, body: Record<string, unknown>, env: Env, svc: Service, bot: Bot): Promise<Response> {
   const uid = init.user.id;
   const seg = path.split("/").filter(Boolean);
+  // The author's kitties are Plus: refreshed whenever they open Pari, create or join a kitty.
+  if (isOwner(env, uid) && ((method === "GET" && path === "/bootstrap") || method === "POST")) await svc.ownerPerk(uid);
   // Stars and private messages from the bot exist only for Telegram accounts.
   if (isWebUser(uid) && (path === "/tip" || path === "/me/dm" || (seg[0] === "groups" && seg[2] === "plus" && method === "POST"))) {
     throw new HttpError(400, "telegram_only");
@@ -157,15 +164,7 @@ async function route(method: string, path: string, init: InitData, body: Record<
     await svc.requireMember(gid, uid);
     const st = await svc.groupState(gid, uid);
     if (st.plus.forever) throw new HttpError(409, "already");
-    const t = TEXTS[(await svc.getMe(uid)).lang];
-    const url = await bot.call<string>("createInvoiceLink", {
-      title: t.plusTitle,
-      description: plan === "month" ? t.plusDescMonth(st.name) : t.plusDescForever(st.name),
-      payload: `plus:${gid}:${plan}:${uid}`,
-      currency: "XTR",
-      prices: [{ label: t.plusTitle, amount: PLUS_PRICES[plan] }],
-      ...(plan === "month" ? { subscription_period: PLUS_PERIOD_SECONDS } : {}),
-    });
+    const url = await plusInvoice(bot, TEXTS[(await svc.getMe(uid)).lang], gid, st.name, plan, uid);
     return json({ url });
   }
   if (method === "POST" && sub === "labels") {

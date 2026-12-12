@@ -412,6 +412,34 @@ describe("Pari Plus and Stars", () => {
     return calls.filter((c) => c.method === "answerPreCheckoutQuery").at(-1)!.params;
   };
 
+  it("gives Pari's author Plus forever on their kitties, and lets anyone buy it for a kitty from the bot", async () => {
+    // Marco is the author: opening Pari is enough.
+    const gid = await setupGroup();
+    expect((await api<GroupState>(marco, "GET", `/groups/${gid}`)).data.plus.active).toBe(false);
+    env.PLUS_OWNERS = `${marco.id}`;
+    await api(marco, "GET", "/bootstrap");
+    const st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
+    expect(st.plus).toMatchObject({ active: true, forever: true });
+    env.PLUS_OWNERS = undefined;
+
+    // A kitty made in the browser: its creator taps "Activate with Telegram" and lands in the bot.
+    const w = await web(null, "POST", "/web/start", { name: "Sara", lang: "it" });
+    const created = await web<{ id: string }>(w.data.token, "POST", "/groups", { name: "Calcetto", currency: "EUR", members: [] });
+    const stranger = { id: 777, name: "Sara" };
+    await handleUpdate(env, bot, svc, { message: { message_id: 5, chat: { id: stranger.id, type: "private" }, from: { id: stranger.id, first_name: "Sara", language_code: "it" }, text: `/start plus_${created.data.id}` } });
+    const invoices = calls.filter((c) => c.method === "createInvoiceLink").map((c) => c.params);
+    expect(invoices.map((p) => p.payload)).toEqual([`plus:${created.data.id}:month:777`, `plus:${created.data.id}:forever:777`]);
+    const offer = calls.filter((c) => c.method === "sendMessage" && c.params.chat_id === 777).at(-1)!.params;
+    expect(String(offer.text)).toContain("«Calcetto»");
+    // Paying doesn't require being in the kitty on Telegram.
+    expect((await preCheckout(stranger, `plus:${created.data.id}:forever:777`, 300)).ok).toBe(true);
+    await pay(stranger, `plus:${created.data.id}:forever:777`, 300);
+    expect((await web<GroupState>(w.data.token, "GET", `/groups/${created.data.id}`)).data.plus.forever).toBe(true);
+    // Asking again just says it's already on.
+    await handleUpdate(env, bot, svc, { message: { message_id: 6, chat: { id: 777, type: "private" }, from: { id: 777, first_name: "Sara", language_code: "it" }, text: `/start plus_${created.data.id}` } });
+    expect(String(calls.at(-1)!.params.text)).toContain("ha già Pari Plus per sempre");
+  });
+
   it("sells Plus per kitty: invoice, check, activation, renewal", async () => {
     const gid = await setupGroup();
     let st = (await api<GroupState>(marco, "GET", `/groups/${gid}`)).data;
@@ -429,10 +457,12 @@ describe("Pari Plus and Stars", () => {
     expect(params).toMatchObject({ currency: "XTR", payload: `plus:${gid}:month:1`, subscription_period: 2592000 });
     expect((params.prices as { amount: number }[])[0].amount).toBe(100);
 
-    // Telegram checks before charging: right user, right price, member of the kitty.
+    // Telegram checks before charging: the invoice's own payer, right price, an existing kitty.
+    // (Anyone may give Plus to a kitty, even without being in it on Telegram.)
     expect((await preCheckout(marco, `plus:${gid}:month:1`, 100)).ok).toBe(true);
     expect((await preCheckout(marco, `plus:${gid}:month:1`, 1)).ok).toBe(false);
-    expect((await preCheckout(stranger, `plus:${gid}:month:9`, 100)).ok).toBe(false);
+    expect((await preCheckout(stranger, `plus:${gid}:month:1`, 100)).ok).toBe(false);
+    expect((await preCheckout(marco, `plus:nope-nope-x:month:1`, 100)).ok).toBe(false);
 
     const in30 = Math.floor(Date.now() / 1000) + 30 * 86400;
     await pay(marco, `plus:${gid}:month:1`, 100, { subscription_expiration_date: in30, is_recurring: true, is_first_recurring: true });

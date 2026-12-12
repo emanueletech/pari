@@ -759,6 +759,20 @@ export class Service {
 
   // ---------- Pari Plus, Stars and tips ----------
 
+  /** Pari's author gets Plus "forever" on every kitty they are in. Idempotent. */
+  async ownerPerk(userId: number): Promise<void> {
+    await this.db
+      .prepare(`UPDATE groups SET plus_until = ?, plus_by = ? WHERE id IN (SELECT group_id FROM members WHERE user_id = ?) AND (plus_until IS NULL OR plus_until <> ?)`)
+      .bind(PLUS_FOREVER, userId, userId, PLUS_FOREVER)
+      .run();
+  }
+
+  /** Name and Plus state of a kitty, for the bot's "activate Plus" message (no membership needed: anyone may give it). */
+  async plusTarget(groupId: string): Promise<{ name: string; forever: boolean } | null> {
+    const g = await this.db.prepare(`SELECT * FROM groups WHERE id = ?`).bind(groupId).first<Record<string, unknown>>();
+    return g ? { name: g.name as string, forever: plusOf(g).forever } : null;
+  }
+
   async isPlus(groupId: string): Promise<boolean> {
     return plusOf(await this.groupRow(groupId)).active;
   }
@@ -771,7 +785,6 @@ export class Service {
     if (total !== PLUS_PRICES[p.plan]) return { ok: false, reason: "amount" };
     const g = await this.db.prepare(`SELECT * FROM groups WHERE id = ?`).bind(p.groupId).first<Record<string, unknown>>();
     if (!g) return { ok: false, reason: "group" };
-    if (!(await this.myMemberId(p.groupId, userId))) return { ok: false, reason: "member" };
     if (plusOf(g).forever) return { ok: false, reason: "already" };
     return { ok: true };
   }

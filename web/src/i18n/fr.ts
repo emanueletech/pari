@@ -309,4 +309,6 @@ export const fr: Dict = {
   webHaveLink: "Tu as déjà un lien personnel ?",
   webPasteLink: "Coller",
   webLinkInvalid: "Ce n'est pas un lien personnel Pari.",
+  plusViaTelegram: "Pas besoin d'être dans la cagnotte sur Telegram, et ça vaut aussi pour ceux sur WhatsApp.",
+  plusActivateTelegram: "Activer avec Telegram",
 };

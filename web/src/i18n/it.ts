@@ -309,4 +309,6 @@ export const it: Dict = {
   webHaveLink: "Hai già un link personale?",
   webPasteLink: "Incolla",
   webLinkInvalid: "Questo non è un link personale di Pari.",
+  plusViaTelegram: "Non serve essere nella cassa su Telegram, e vale anche per chi la usa da WhatsApp.",
+  plusActivateTelegram: "Attiva con Telegram",
 };

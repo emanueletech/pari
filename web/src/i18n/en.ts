@@ -307,6 +307,8 @@ export const en = {
   webHaveLink: "Already have a personal link?",
   webPasteLink: "Paste",
   webLinkInvalid: "That's not a Pari personal link.",
+  plusViaTelegram: "You don't need to be in the kitty on Telegram, and it also works for WhatsApp users.",
+  plusActivateTelegram: "Activate with Telegram",
 };
 
 export type Dict = typeof en;

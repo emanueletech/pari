@@ -1,11 +1,11 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { CURRENCIES } from "../../../shared/money";
 import { LANGS, type Lang } from "../../../shared/types";
 import { api, ApiError } from "../api";
 import { money } from "../format";
 import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
-import { addToGroupLink, useStore } from "../store";
+import { addToGroupLink, BOT_USERNAME, useStore } from "../store";
 import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
 import { confirm, copyText, haptic, insideTelegram, openInvoice, openLink, openTelegramLink, requestWriteAccess } from "../tg";
 import { personalLink, webToken } from "../web";
@@ -25,6 +25,14 @@ export function Settings({ id }: { id?: string }) {
   const [currency, setCurrency] = useState(st?.currency ?? "EUR");
   const [newPerson, setNewPerson] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Browser: Plus is paid in Telegram, so check again when the person comes back to this tab.
+  useEffect(() => {
+    if (insideTelegram || !id) return;
+    const back = () => document.visibilityState === "visible" && api.group(id).then(putGroup, () => undefined);
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [id]);
 
   const save = async () => {
     setBusy(true);
@@ -249,7 +257,15 @@ export function Settings({ id }: { id?: string }) {
                 {st.plus.forever ? t("plusActiveForever") : t("plusActiveUntil", { date: new Date(st.plus.until!).toLocaleDateString(locale, { day: "numeric", month: "long" }) })}
               </div>
             ) : null}
-            {!insideTelegram && !st.plus.active && <p class="muted" style={{ margin: "8px 0 0", fontSize: "14px" }}>{t("plusTelegramOnly")}</p>}
+            {!insideTelegram && !st.plus.forever && (
+              <>
+                <p class="muted" style={{ margin: "8px 0 10px", fontSize: "14px" }}>{t("plusViaTelegram")}</p>
+                <a class="btn soft block tg-btn" href={`https://t.me/${BOT_USERNAME}?start=plus_${st.id}`} target="_blank" rel="noopener">
+                  <img src="/brands/telegram.svg" width={20} height={20} alt="" />
+                  {t("plusActivateTelegram")}
+                </a>
+              </>
+            )}
             {insideTelegram && !st.plus.forever && (
               <div class="btns" style={{ paddingTop: "10px" }}>
                 {!st.plus.active && (
