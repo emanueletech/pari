@@ -14,8 +14,10 @@ import { Settle } from "./screens/Settle";
 import { StoreProvider, useStore, type View } from "./store";
 import { insideTelegram, tg } from "./tg";
 import { WebJoin, WebWelcome } from "./screens/WebEntry";
+import { Landing } from "./screens/LandingEntry";
+import { landingEntry, landingLang, showLanding } from "./landing";
 import { ShareSheet } from "./ShareSheet";
-import { importTokenFromLink, inviteFromPath, setWebToken, webToken } from "./web";
+import { importTokenFromLink, inviteFromPath, isStandalone, setWebToken, webToken } from "./web";
 import { ApiError } from "./api";
 import { Mascot, ToastProvider } from "./ui";
 import { pickLang } from "../../shared/types";
@@ -106,7 +108,7 @@ function Router() {
 export function App() {
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [failed, setFailed] = useState(false);
-  const fallbackLang = pickLang(tg?.initDataUnsafe?.user?.language_code ?? navigator.language);
+  const fallbackLang = pickLang(tg?.initDataUnsafe?.user?.language_code ?? landingLang ?? navigator.language);
   const i18n = useMemo(() => ({ t: makeT(fallbackLang), lang: fallbackLang, locale: LOCALES[fallbackLang] }), []);
 
   // Outside Telegram: "welcome" (say who you are), "join" (pick your name in an invited kitty) or signed in.
@@ -129,7 +131,10 @@ export function App() {
         } else setFailed(true);
       });
   };
+  // First visit from a browser: the public page, with the form in it. The installed app keeps the plain screen.
+  const landing = web === "welcome" && !!landingEntry && !isStandalone();
   useEffect(() => {
+    if (!landing) showLanding(false);
     if (web === "in") load();
   }, [web]);
 
@@ -139,6 +144,8 @@ export function App() {
       <I18n.Provider value={i18n}>
         {web === "join" && invite ? (
           <WebJoin invite={invite} onDone={() => setWeb("in")} onInvalid={() => (history.replaceState(null, "", "/"), setWeb("welcome"))} />
+        ) : landing ? (
+          <Landing onDone={() => setWeb("in")} />
         ) : (
           <WebWelcome onDone={() => setWeb("in")} />
         )}

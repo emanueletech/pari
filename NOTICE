@@ -25,5 +25,6 @@ ADDITIONAL TERMS (section 7(b) of the GNU AGPL v3)
 Versions of this program published before 11 December 2026 were released under the
 MIT License; this notice applies to all later versions.
 
-The device frames in docs/screenshots are Apple Design Resources product bezels,
-used under Apple's terms, and are not covered by this license.
+The device frames in docs/screenshots and web/public/landing are Apple Design
+Resources product bezels, used under Apple's terms, and are not covered by this
+license.
