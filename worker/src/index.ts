@@ -8,6 +8,7 @@ import { Service, today } from "./service";
 import { Bot, escapeHtml } from "./telegram";
 import { pageLang, supportersPage, supportersSvg } from "./supporters";
 import { TEXTS } from "./texts";
+import { landingPage, landingRoute, robotsTxt, sitemapXml } from "./landing";
 
 const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
@@ -76,9 +77,28 @@ export default {
       return handleApi(req, env, svc, bot);
     }
 
+    if (path === "/robots.txt") return new Response(robotsTxt(env.APP_URL), { headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+    if (path === "/sitemap.xml") return new Response(sitemapXml(env.APP_URL), { headers: { "content-type": "application/xml; charset=utf-8", ...SECURITY_HEADERS } });
+
+    // The public page, in the language of the address or of the visitor.
+    if (path.length > 1 && path.endsWith("/") && landingRoute(path.slice(0, -1))) return Response.redirect(url.origin + path.slice(0, -1) + url.search, 301);
+    const route = landingRoute(path);
+    if (route && (req.method === "GET" || req.method === "HEAD")) {
+      const index = await env.ASSETS.fetch(new Request(new URL("/", url.origin)));
+      if (index.ok) {
+        const lang = route === "auto" ? pageLang(url, req.headers.get("accept-language")) : route;
+        const html = landingPage(await index.text(), { lang, base: env.APP_URL, bot: env.BOT_USERNAME });
+        return new Response(req.method === "HEAD" ? null : html, {
+          headers: { "content-type": "text/html; charset=utf-8", "content-language": lang, "cache-control": "no-cache", vary: "accept-language", ...SECURITY_HEADERS },
+        });
+      }
+    }
+
     const res = await env.ASSETS.fetch(req);
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+    // Invite links (/c/…) and unknown addresses open the app: they are not pages for search engines.
+    if (out.headers.get("content-type")?.startsWith("text/html")) out.headers.set("x-robots-tag", "noindex");
     return out;
   },
 

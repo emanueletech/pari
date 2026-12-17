@@ -16,7 +16,7 @@ function errorText(e: unknown, t: T): string {
 }
 
 /** Signs this browser in, then reloads the app as that person. */
-function useStart(onDone: () => void) {
+export function useStart(onDone: () => void) {
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -66,9 +66,9 @@ function NotAffiliated() {
 }
 
 /** Someone who already uses Pari elsewhere (e.g. Safari, before adding it to the home screen) signs in with their personal link. */
-function HaveLink({ onDone }: { onDone: () => void }) {
+export function HaveLink({ onDone, expanded = false }: { onDone: () => void; expanded?: boolean }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(isStandalone());
+  const [open, setOpen] = useState(expanded || isStandalone());
   const [text, setText] = useState("");
   const [bad, setBad] = useState(false);
   const use = (value: string) => {

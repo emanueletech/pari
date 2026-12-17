@@ -68,6 +68,7 @@ One Cloudflare Worker serves everything:
 - `worker/src/api.ts` · JSON API; every request is authenticated with the signed Telegram `initData`
 - `worker/src/bot.ts` · bot webhook (`/start`, `/pari`, inline mode) and self-configuration
 - `worker/src/index.ts` · daily cron for monthly expenses and private notifications
+- `worker/src/landing.ts` · the public page at the web address (`/`, `/it`, `/es`…), written into the HTML so search engines can read it; people coming from Telegram, an invite link or already signed in go straight to the app
 - `worker/src/schema.ts` · D1 schema, migrated automatically on first request
 - `shared/money.ts` · integer-cents splitting and the smart-settle algorithm, used by both sides
 
