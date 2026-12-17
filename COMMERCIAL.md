@@ -8,4 +8,4 @@ Pari è software libero con licenza GNU AGPL v3 e un termine di attribuzione (ve
 Se vuoi usare una tua copia **senza i crediti "creato da Emanuele Tech"**, o senza pubblicare
 le tue modifiche come richiede la AGPL, puoi acquistare una licenza commerciale.
 
-Contact / Contatto: emanuele_esposito@me.com
+Contact / Contatto: https://www.instagram.com/emanuele_tech
