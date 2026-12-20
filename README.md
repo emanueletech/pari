@@ -101,7 +101,7 @@ node scripts/initdata.mjs 1 Marco chat-A    # prints test initData for a fake Te
 
 ## Sostenitori / Supporters
 
-<a href="https://pari.emanueletech.com/sostenitori"><img src="https://pari.emanueletech.com/supporters.svg" alt="Sostenitori di Pari" width="720"></a>
+<a href="https://emanueletech.com/sostenitori"><img src="https://emanueletech.com/supporters.svg" alt="Sostenitori di Pari e Carica Qui" width="720"></a>
 
 Pari is free. If it helps you, buy it a coffee in Telegram Stars from **Settings → Buy Pari a coffee** in the app. Only supporters who choose to be listed appear here, and amounts are never shown.
 

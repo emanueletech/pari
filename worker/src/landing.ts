@@ -121,7 +121,7 @@ function body(lang: Lang, bot: string): string {
 <section class="lp-more in"><div><h2>${x.freeH}</h2><p>${x.freeP.replace("{github}", github)}</p></div>
 <div><h2>${x.plusH}</h2><p>${x.plusP.replace("{month}", String(PLUS_PRICES.month)).replace("{forever}", String(PLUS_PRICES.forever))}</p></div></section></main>
 <footer class="lp-foot"><div class="in"><div><p class="lp-by">Pari · ${x.by} <a href="${CREDITS.url}">${CREDITS.author}</a></p><p class="lp-na">${x.notAffiliated}</p></div>
-<nav><a href="https://emanueletech.com/">emanueletech.com</a><a href="${CREDITS.github}">GitHub</a><a href="${lang === "it" ? "/sostenitori" : "/supporters"}?lang=${lang}">${x.supporters}</a></nav>
+<nav><a href="https://emanueletech.com/">emanueletech.com</a><a href="${CREDITS.github}">GitHub</a><a href="https://emanueletech.com/${lang === "it" ? "sostenitori" : "supporters"}">${x.supporters}</a></nav>
 <nav class="lp-langs" aria-label="${x.languages}">${LANGS.map((l) => `<a href="/${l}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="page"' : ""}>${LANG_NAMES[l]}</a>`).join("")}</nav>
 </div></footer></div>`;
 }

@@ -6,7 +6,7 @@ import type { Env } from "./env";
 import { migrate } from "./schema";
 import { Service, today } from "./service";
 import { Bot, escapeHtml } from "./telegram";
-import { pageLang, supportersPage, supportersSvg } from "./supporters";
+import { pageLang, supportersSvg } from "./supporters";
 import { TEXTS } from "./texts";
 import { landingPage, landingRoute, robotsTxt, sitemapXml } from "./landing";
 
@@ -27,18 +27,23 @@ export default {
     const env: Env = { ...rawEnv, APP_URL: rawEnv.APP_URL || url.origin };
     const path = url.pathname;
 
-    // Public supporters list (only people who said yes; no amounts).
-    if (path === "/supporters.svg" || path === "/sostenitori" || path === "/supporters") {
+    // The supporters page is shared with Carica Qui: emanueletech.com/sostenitori (Italian) or /supporters.
+    if (path === "/sostenitori" || path === "/supporters") {
+      const it = pageLang(url, req.headers.get("accept-language")) === "it";
+      return Response.redirect(`https://emanueletech.com/${it ? "sostenitori" : "supporters"}`, 302);
+    }
+    // Public supporters list (only people who said yes; no amounts): an SVG card and the JSON read by the shared page.
+    if (path === "/supporters.svg" || path === "/supporters.json") {
       await migrate(env.DB);
       const list = await new Service(env.DB).supporters();
-      if (path === "/supporters.svg") {
-        const svg = supportersSvg(list);
-        return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS } });
+      if (path === "/supporters.json") {
+        const listed = list.filter((s) => s.name).map((s) => ({ name: s.name, tier: s.tier }));
+        return new Response(JSON.stringify({ listed, others: list.length - listed.length }), {
+          headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600", "access-control-allow-origin": "*", ...SECURITY_HEADERS },
+        });
       }
-      const lang = pageLang(url, req.headers.get("accept-language"));
-      return new Response(supportersPage(supportersSvg(list, lang), env.BOT_USERNAME, lang), {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600", vary: "accept-language", ...SECURITY_HEADERS },
-      });
+      const svg = supportersSvg(list);
+      return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS } });
     }
 
     if (path.startsWith("/api/") || path === "/tg/webhook" || path === "/setup" || path === "/health") {
