@@ -15,7 +15,10 @@ export type View =
   | { name: "settle"; id: string }
   | { name: "history"; id: string }
   | { name: "settings"; id?: string }
-  | { name: "tutorial" };
+  | { name: "tutorial" }
+  | { name: "tip" }
+  | { name: "stats" }
+  | { name: "plus"; id: string };
 
 export const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) ?? "PariCassaBot";
 /** Telegram users invite through the bot; browser users share the web address. */

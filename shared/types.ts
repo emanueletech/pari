@@ -134,6 +134,8 @@ export interface WebInvite {
 
 export interface Bootstrap {
   me: Me;
+  /** The author (PLUS_OWNERS): sees the statistics. */
+  admin?: boolean;
   groups: GroupSummary[];
   /** Group to open right away (from the chat it was opened in, or an invite) */
   openGroup: string | null;
@@ -159,4 +161,21 @@ export interface ExpenseInput {
   category?: string | null;
   /** Currency the amount is in, when not the kitty's own */
   currency?: string;
+}
+
+/** Usage numbers, only for the author. Web users have negative ids. */
+export interface Stats {
+  users: number;
+  webUsers: number;
+  newUsers7: number;
+  active1: number;
+  active7: number;
+  active30: number;
+  kitties: number;
+  kittiesActive30: number;
+  expenses: number;
+  tips: number;
+  tipStars: number;
+  plus: number;
+  plusStars: number;
 }

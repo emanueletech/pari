@@ -1,21 +1,20 @@
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { CURRENCIES } from "../../../shared/money";
 import { LANGS, type Lang } from "../../../shared/types";
 import { api, ApiError } from "../api";
 import { money } from "../format";
 import { LANG_NAMES, useI18n } from "../i18n";
 import { shareCard } from "../share";
-import { addToGroupLink, BOT_USERNAME, useStore } from "../store";
-import { PLUS_PRICES, TIP_AMOUNTS } from "../../../shared/plus";
-import { confirm, copyText, haptic, insideTelegram, openAddToGroup, openInvoice, openLink, requestWriteAccess } from "../tg";
+import { addToGroupLink, useStore } from "../store";
+import { confirm, copyText, haptic, insideTelegram, openAddToGroup, requestWriteAccess } from "../tg";
 import { personalLink, webToken } from "../web";
 import { TelegramLogin } from "../TelegramLogin";
-import { Avatar, Icon, MainAction, Section, Switch, useToast, Credits } from "../ui";
+import { Avatar, Icon, MainAction, NavRow, Section, Switch, useToast, Credits } from "../ui";
 
 export function Settings({ id }: { id?: string }) {
   const { t, locale, lang: uiLang } = useI18n();
   const toast = useToast();
-  const { me, setMe, groups, putGroup, refreshList, reset } = useStore();
+  const { me, setMe, groups, putGroup, refreshList, reset, push } = useStore();
   const st = id ? groups[id] : undefined;
 
   const [paypal, setPaypal] = useState(me.paypal ?? "");
@@ -26,14 +25,6 @@ export function Settings({ id }: { id?: string }) {
   const [currency, setCurrency] = useState(st?.currency ?? "EUR");
   const [newPerson, setNewPerson] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // Browser: Plus is paid in Telegram, so check again when the person comes back to this tab.
-  useEffect(() => {
-    if (insideTelegram || !id) return;
-    const back = () => document.visibilityState === "visible" && api.group(id).then(putGroup, () => undefined);
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [id]);
 
   const save = async () => {
     setBusy(true);
@@ -88,49 +79,6 @@ export function Settings({ id }: { id?: string }) {
     if (!st || !(await confirm(t("groupNewsUnlinkConfirm")))) return;
     try {
       putGroup(await api.updateGroup(st.id, { unlinkChat: true }));
-    } catch {
-      toast(t("error"));
-    }
-  };
-
-  // Stars: open Telegram's invoice, then wait for the bot to record the payment.
-  const buyPlus = async (plan: "month" | "forever") => {
-    if (!st) return;
-    try {
-      const { url } = await api.plusInvoice(st.id, plan);
-      const status = await openInvoice(url);
-      if (status !== "paid") return;
-      haptic.success();
-      toast(t("plusWaiting"));
-      for (let i = 0; i < 8; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const fresh = await api.group(st.id);
-        putGroup(fresh);
-        if (fresh.plus.active) return toast(t("plusActivated"));
-      }
-    } catch {
-      haptic.error();
-      toast(t("error"));
-    }
-  };
-
-  const tip = async (stars: number) => {
-    try {
-      const { url } = await api.tipInvoice(stars);
-      if ((await openInvoice(url)) !== "paid") return;
-      haptic.success();
-      setMe({ ...me, supporter: true });
-      toast(t("tipThanks"));
-    } catch {
-      haptic.error();
-      toast(t("error"));
-    }
-  };
-
-  const setListing = async (listing: "username" | "name" | "no") => {
-    try {
-      setMe(await api.updateMe({ listing }));
-      haptic.select();
     } catch {
       toast(t("error"));
     }
@@ -204,7 +152,7 @@ export function Settings({ id }: { id?: string }) {
                     {m.isMe ? `${m.name} (${t("you")})` : m.name}
                     {m.supporter && (
                       <span class="badge" title={t("supporter")}>
-                        ✨ {t("supporter")}
+                        <Icon name="star" size={11} /> {t("supporter")}
                       </span>
                     )}
                   </div>
@@ -246,40 +194,8 @@ export function Settings({ id }: { id?: string }) {
               </div>
             )}
           </Section>
-          <Section head={t("plusHead")} foot={t("plusFoot")}>
-            <div class="pad">
-            <ul class="perks">
-              <li>{t("plusPerkReceipt")}</li>
-              <li>{t("plusPerkFx")}</li>
-              <li>{t("plusPerkLabels")}</li>
-            </ul>
-            {st.plus.active ? (
-              <div class="plus-on">
-                {st.plus.forever ? t("plusActiveForever") : t("plusActiveUntil", { date: new Date(st.plus.until!).toLocaleDateString(locale, { day: "numeric", month: "long" }) })}
-              </div>
-            ) : null}
-            {!insideTelegram && !st.plus.forever && (
-              <>
-                <p class="muted" style={{ margin: "8px 0 10px", fontSize: "14px" }}>{t("plusViaTelegram")}</p>
-                <a class="btn soft block tg-btn" href={`https://t.me/${BOT_USERNAME}?start=plus_${st.id}`} target="_blank" rel="noopener">
-                  <img src="/brands/telegram.svg" width={20} height={20} alt="" />
-                  {t("plusActivateTelegram")}
-                </a>
-              </>
-            )}
-            {insideTelegram && !st.plus.forever && (
-              <div class="btns" style={{ paddingTop: "10px" }}>
-                {!st.plus.active && (
-                  <button class="btn tint" onClick={() => (haptic.tap(), buyPlus("month"))}>
-                    {t("plusMonth", { n: PLUS_PRICES.month })}
-                  </button>
-                )}
-                <button class="btn gold" onClick={() => (haptic.tap(), buyPlus("forever"))}>
-                  {t("plusForever", { n: PLUS_PRICES.forever })}
-                </button>
-              </div>
-            )}
-            </div>
+          <Section>
+            <NavRow icon="star" tint="gold" title="Pari Plus" sub={t("plusSub")} value={st.plus.active ? t("plusOn") : undefined} onClick={() => push({ name: "plus", id: st.id })} />
           </Section>
           {st.labels.length > 0 && (
             <Section head={t("labelsHead")}>
@@ -362,31 +278,6 @@ export function Settings({ id }: { id?: string }) {
         </Section>
       )}
 
-      {insideTelegram && <Section head={t("tipHead")} foot={t("tipFoot")}>
-        <div class="pad">
-        {me.supporter && <div class="plus-on">{t("tipThanks")}</div>}
-        {me.starsGiven > 0 && (
-          <div class="field" style={{ padding: "12px 0 0" }}>
-            <label for="listing">{t("listingLabel")}</label>
-            <select id="listing" value={me.listing ?? "no"} onChange={(e) => setListing(e.currentTarget.value as "username" | "name" | "no")}>
-              {me.username && <option value="username">{t("listingUser")}</option>}
-              <option value="name">{t("listingNameOpt")}</option>
-              <option value="no">{t("listingNoOpt")}</option>
-            </select>
-          </div>
-        )}
-        <div class="btns" style={{ paddingTop: me.supporter ? "10px" : "0" }}>
-          {TIP_AMOUNTS.map((n) => (
-            <button key={n} class="btn soft sm" onClick={() => (haptic.tap(), tip(n))}>
-              {n} ⭐
-            </button>
-          ))}
-        </div>
-        <button class="link-btn" style={{ marginTop: "10px" }} onClick={() => openLink(`${location.origin}/supporters?lang=${uiLang}`)}>
-          {t("seeSupporters")} →
-        </button>
-        </div>
-      </Section>}
 
       {st && (
         <button class="btn danger block" style={{ marginBottom: "16px" }} onClick={removeKitty}>

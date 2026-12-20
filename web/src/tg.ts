@@ -25,6 +25,8 @@ interface WebApp {
   setHeaderColor?(c: string): void;
   setBackgroundColor?(c: string): void;
   disableVerticalSwipes?(): void;
+  requestFullscreen?(): void;
+  DeviceOrientation?: { gamma: number; beta: number; start(p: { refresh_rate?: number }): void; stop(): void };
   MainButton: BottomButton;
   BackButton: { show(): void; hide(): void; onClick(cb: Cb): void; offClick(cb: Cb): void };
   HapticFeedback?: {
@@ -56,6 +58,9 @@ export function setupTelegram(): void {
   w.expand();
   try {
     w.disableVerticalSwipes?.();
+    // Fullscreen on phones (Bot API 8.0): the hero reaches the top edge, Telegram's buttons float over it.
+    // Telegram Web and desktop have no fullscreen.
+    if (insideTelegram && ["ios", "android"].includes(w.platform) && w.isVersionAtLeast("8.0")) w.requestFullscreen?.();
   } catch {
     /* older clients */
   }

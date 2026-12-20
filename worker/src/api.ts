@@ -1,7 +1,7 @@
 // HTTP API for the Mini App. Every request carries Telegram initData in the Authorization header.
 import { pickLang, type GroupState } from "../../shared/types";
 import { categoryEmoji } from "../../shared/categories";
-import { FX_CURRENCIES, PLUS_PERIOD_SECONDS, PLUS_PRICES, TIP_AMOUNTS } from "../../shared/plus";
+import { FX_CURRENCIES, PLUS_PERIOD_SECONDS, PLUS_PRICES, TIP_AMOUNTS, TIP_NAMES } from "../../shared/plus";
 import { readReceipt } from "./receipt";
 import { isWebUser, validateInitData, verifyLoginWidget, type InitData } from "./auth";
 import { buildCard, memberName, mention, money, notifyGroup, openKeyboard, prepareShare, type ShareKind } from "./bot";
@@ -124,7 +124,12 @@ async function route(method: string, path: string, init: InitData, body: Record<
       b.chatSize = typeof size === "number" ? size : null;
       b.chatTitle = chat.title;
     }
+    if (isOwner(env, uid)) b.admin = true;
     return json(b);
+  }
+  if (method === "GET" && path === "/stats") {
+    if (!isOwner(env, uid)) throw new HttpError(403, "forbidden");
+    return json(await svc.stats());
   }
   if (method === "PUT" && path === "/me") return json(await svc.updateMe(uid, body));
   if (method === "GET" && path.startsWith("/fx")) {
@@ -136,13 +141,15 @@ async function route(method: string, path: string, init: InitData, body: Record<
   if (method === "POST" && path === "/tip") {
     const stars = Number(body.stars);
     if (!(TIP_AMOUNTS as readonly number[]).includes(stars)) throw new HttpError(400, "amount");
-    const t = TEXTS[(await svc.getMe(uid)).lang];
+    const lang = (await svc.getMe(uid)).lang;
+    const t = TEXTS[lang];
+    const name = TIP_NAMES[lang][stars as (typeof TIP_AMOUNTS)[number]];
     const url = await bot.call<string>("createInvoiceLink", {
-      title: t.tipTitle,
+      title: name,
       description: t.tipDesc,
       payload: `tip:${uid}`,
       currency: "XTR",
-      prices: [{ label: t.tipTitle, amount: stars }],
+      prices: [{ label: name, amount: stars }],
     });
     return json({ url });
   }

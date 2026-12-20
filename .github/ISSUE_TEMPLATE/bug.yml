@@ -1,0 +1,34 @@
+name: Segnala un problema / Report a problem
+description: Qualcosa nel bot o nella Mini App non funziona come dovrebbe. / Something in the bot or the Mini App doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie! Non scrivere dati personali né importi delle tue casse: le issue sono pubbliche.
+        Thank you! Don't write personal data or your kitties' amounts: issues are public.
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa è successo / What happened
+      description: Cosa hai fatto e cosa ti aspettavi invece. / What you did and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Come ripeterlo / How to repeat it
+      placeholder: |
+        1. Apri una cassa / Open a kitty
+        2. Tocca «Aggiungi spesa» / Tap "Add expense"
+        3. ...
+  - type: input
+    id: device
+    attributes:
+      label: Telefono e app / Phone and app
+      placeholder: es. iPhone 15, Telegram 12.2 · WhatsApp + Safari
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Schermate / Screenshots
+      description: Trascina qui le immagini, se aiutano. / Drop images here if they help.

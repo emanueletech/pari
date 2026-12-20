@@ -6,31 +6,91 @@ import type { Member } from "../../shared/types";
 import { useI18n } from "./i18n";
 import { hueFor, initials } from "./format";
 import { hasNativeMainButton, haptic, openLink, tg } from "./tg";
+import { goldStar, ICONS, TINT, type IconName } from "./icons";
+import { mountMascot, sparkles } from "./mascot";
 
-// ---------- icons (inline, stroke-based) ----------
-const paths: Record<string, string> = {
-  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1c.6.5 1.3.9 2 1.2l.4 2.6h4l.4-2.6c.7-.3 1.4-.7 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z",
-  history: "M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2",
-  share: "M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13",
-  plus: "M12 5v14M5 12h14",
-  arrow: "M5 12h14M13 6l6 6-6 6",
-  repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
-  bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
-  bank: "M3 21h18M5 21V10M19 21V10M9 21V10M15 21V10M2 10l10-6 10 6",
-  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
-  check: "M5 12l5 5 9-10",
-  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z",
-  wallet: "M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Zm14 7h.01",
-  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
-  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
-  trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14",
-  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
-};
-export function Icon({ name, size = 20 }: { name: string; size?: number }) {
+// ---------- icons (inline, stroke-based; the set lives in icons.ts) ----------
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={name === "gear" ? 1.6 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d={paths[name]} />
-    </svg>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width={name === "gear" ? 1.6 : 2}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: ICONS[name] }}
+    />
+  );
+}
+
+/** Hero at the top of a screen, like Telegram's own apps: sparkles and the coin that turns in 3D. */
+export function Hero({ title, text, small }: { title?: ComponentChildren; text?: string; small?: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const coin = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const stopSparkles = sparkles(canvas.current!);
+    const stopCoin = mountMascot(coin.current!);
+    return () => (stopSparkles(), stopCoin());
+  }, []);
+  return (
+    <section class={`top-hero${small ? " small" : ""}`}>
+      <canvas class="sparkles" ref={canvas} />
+      <div ref={coin} />
+      {title && <h1>{title}</h1>}
+      {text && <p>{text}</p>}
+    </section>
+  );
+}
+
+/** Makes the coin in the hero hop and spin (after a payment). */
+export const celebrate = () => document.querySelector(".mascot3d")?.dispatchEvent(new Event("celebrate"));
+
+/** A row with a coloured icon square, like Telegram's settings. */
+export function NavRow({ icon, tint, title, sub, value, onClick }: { icon: IconName; tint: keyof typeof TINT; title: string; sub?: string; value?: ComponentChildren; onClick: () => void }) {
+  return (
+    <button class="row nav" onClick={() => (haptic.select(), onClick())}>
+      <span class="sq" style={{ background: TINT[tint] }}>
+        <Icon name={icon} size={18} />
+      </span>
+      <div class="grow">
+        <div class="title">{title}</div>
+        {sub && <div class="sub wrap">{sub}</div>}
+      </div>
+      {value != null && <span class="value">{value}</span>}
+      <span class="chev">›</span>
+    </button>
+  );
+}
+
+/** A half-width card with an icon square (two side by side). */
+export function Tile({ icon, tint, title, onClick }: { icon: IconName; tint: keyof typeof TINT; title: string; onClick: () => void }) {
+  return (
+    <button class="tile" onClick={() => (haptic.select(), onClick())}>
+      <span class="sq" style={{ background: TINT[tint] }}>
+        <Icon name={icon} size={18} />
+      </span>
+      <span class="title">{title}</span>
+    </button>
+  );
+}
+
+/** Two cards side by side (Telegram's own Stars picker): a gold star fan, the amount and its name. */
+export function StarCard({ stars, copies, name, badge, onClick }: { stars: number; copies: number; name: string; badge?: string; onClick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button class={`star-card${badge ? " popular" : ""}`} onClick={() => (haptic.tap(), onClick())}>
+      {badge && <span class="star-badge">{badge}</span>}
+      <span class="star-row" dangerouslySetInnerHTML={{ __html: goldStar(copies) }} />
+      <span class="star-amount">
+        {stars}
+        <small> {t("starsWord")}</small>
+      </span>
+      <span class="star-sub">{name}</span>
+    </button>
   );
 }
 

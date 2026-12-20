@@ -35,11 +35,13 @@ export async function configureBot(env: Env, bot: Bot, avatar?: Blob): Promise<s
     await bot.call("setMyShortDescription", { short_description: t.shortDescription, language_code });
     await bot.call("setMyDescription", { description: t.description, language_code });
     const help = { command: lang === "it" ? "aiuto" : "help", description: TUTORIAL[lang ?? "en"].help };
-    await bot.call("setMyCommands", { commands: [{ command: "start", description: t.cmdStart }, help], scope: { type: "all_private_chats" }, language_code });
+    // Private chat: no commands, everything is in the Mini App. Groups keep /pari, which links the chat.
+    await bot.call("deleteMyCommands", { scope: { type: "all_private_chats" }, language_code });
     await bot.call("setMyCommands", { commands: [{ command: "pari", description: t.cmdPari }, help], scope: { type: "all_group_chats" }, language_code });
   }
   done.push("texts");
-  await bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: "Pari", web_app: { url: env.APP_URL } } });
+  // Default for everyone; /start sets it in the person's language for their own chat.
+  await bot.call("setChatMenuButton", { menu_button: { type: "web_app", text: TEXTS.en.menuButton, web_app: { url: env.APP_URL } } });
   done.push("menu");
   const me = avatar ? await bot.call<{ id: number }>("getMe") : null;
   const photos = me ? await bot.call<{ total_count: number }>("getUserProfilePhotos", { user_id: me.id, limit: 1 }) : null;
@@ -228,6 +230,7 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
         link_preview_options: { is_disabled: true },
         reply_markup: { inline_keyboard: [[{ text: t.openButton, web_app: { url: env.APP_URL } }]] },
       });
+      await bot.call("setChatMenuButton", { chat_id: m.chat.id, menu_button: { type: "web_app", text: t.menuButton, web_app: { url: env.APP_URL } } }).catch(() => {});
       // First time: the visual tutorial, one card at a time.
       if (await svc.firstTutorial(m.chat.id)) await sendTutorial(env, bot, m.chat.id, lang, 1);
     } else if (m.chat.type !== "private" && cmd === "/start" && payload === "admin") {
@@ -245,6 +248,8 @@ export async function handleUpdate(env: Env, bot: Bot, svc: Service, update: Upd
       // The button carries this chat's token: the kitty opened from it will post its news here.
       await sendGroupOpen(env, bot, svc, m.chat.id, m.chat.title ?? null, lang);
       await tidy(env, bot, svc, m, lang);
+    } else if (m.chat.type === "private" && !cmd.startsWith("/") && !(m as { via_bot?: unknown }).via_bot) {
+      await bot.tryMessage(m.chat.id, t.useApp, { reply_markup: { inline_keyboard: [[{ text: t.menuButton, web_app: { url: env.APP_URL } }]] } });
     }
     return;
   }

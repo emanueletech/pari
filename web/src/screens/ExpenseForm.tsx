@@ -8,7 +8,7 @@ import { useI18n, type Key } from "../i18n";
 import { labelName } from "../labels";
 import { useStore } from "../store";
 import { closeApp, confirm, haptic, insideTelegram } from "../tg";
-import { Avatar, MainAction, Section, Switch, useToast } from "../ui";
+import { Avatar, Icon, MainAction, Section, Switch, useToast } from "../ui";
 
 export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string }) {
   const { t, locale } = useI18n();
@@ -79,7 +79,7 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
   /** Plus features ask before leading to the page where Plus is bought. */
   const needPlus = async (feature: Key) => {
     if (st.plus.active) return false;
-    if (await confirm(t("plusUpsell", { feature: t(feature) }))) push({ name: "settings", id });
+    if (await confirm(t("plusUpsell", { feature: t(feature) }))) push({ name: "plus", id });
     return true;
   };
 
@@ -217,8 +217,12 @@ export function ExpenseForm({ id, expenseId }: { id: string; expenseId?: string 
       <div class="section">
         <div class="amount-input" style={{ position: "relative" }}>
           <button class="scan-btn" onClick={startScan} disabled={scanning} aria-label={t("scanReceipt")}>
-            📷 {t("scanReceipt")}
-            {!st.plus.active && <span class="lock">✨</span>}
+            <Icon name="camera" size={16} /> {t("scanReceipt")}
+            {!st.plus.active && (
+              <span class="lock">
+                <Icon name="star" size={12} />
+              </span>
+            )}
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.currentTarget.files?.[0])} />
           <input

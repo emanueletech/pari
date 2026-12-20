@@ -1,0 +1,21 @@
+name: Proponi un'idea / Suggest an idea
+description: Una funzione nuova o un miglioramento per Pari. / A new feature or an improvement for Pari.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Prima di scrivere dai un'occhiata alle idee già aperte, magari c'è già. Le issue sono pubbliche.
+        Before writing, have a look at the open ideas: it may be there already. Issues are public.
+  - type: textarea
+    id: idea
+    attributes:
+      label: L'idea / The idea
+      description: Cosa vorresti poter fare. / What you would like to be able to do.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: A cosa ti servirebbe / What it's for
+      description: In quale situazione la useresti. / When you would use it.

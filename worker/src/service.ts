@@ -3,6 +3,7 @@ import { computeBalances, naiveTransferCount, settle, splitAmount, type Share, t
 import type {
   Activity,
   Bootstrap,
+  Stats,
   Expense,
   ExpenseInput,
   GroupState,
@@ -255,6 +256,26 @@ export class Service {
   }
 
   /** Works out which group to open from where the Mini App was launched. */
+  async stats(): Promise<Stats> {
+    const n = async (sql: string) => ((await this.db.prepare(sql).first<{ n: number }>())?.n ?? 0) as number;
+    const ago = (days: number) => `datetime('now', '-${days} days')`;
+    return {
+      users: await n(`SELECT COUNT(*) AS n FROM users WHERE id > 0`),
+      webUsers: await n(`SELECT COUNT(*) AS n FROM users WHERE id < 0`),
+      newUsers7: await n(`SELECT COUNT(*) AS n FROM users WHERE created_at >= ${ago(7)}`),
+      active1: await n(`SELECT COUNT(*) AS n FROM users WHERE seen_at >= ${ago(1)}`),
+      active7: await n(`SELECT COUNT(*) AS n FROM users WHERE seen_at >= ${ago(7)}`),
+      active30: await n(`SELECT COUNT(*) AS n FROM users WHERE seen_at >= ${ago(30)}`),
+      kitties: await n(`SELECT COUNT(*) AS n FROM groups`),
+      kittiesActive30: await n(`SELECT COUNT(DISTINCT group_id) AS n FROM expenses WHERE created_at >= ${ago(30)}`),
+      expenses: await n(`SELECT COUNT(*) AS n FROM expenses WHERE deleted_at IS NULL`),
+      tips: await n(`SELECT COUNT(*) AS n FROM star_payments WHERE kind = 'tip'`),
+      tipStars: await n(`SELECT COALESCE(SUM(amount), 0) AS n FROM star_payments WHERE kind = 'tip'`),
+      plus: await n(`SELECT COUNT(*) AS n FROM star_payments WHERE kind LIKE 'plus%'`),
+      plusStars: await n(`SELECT COALESCE(SUM(amount), 0) AS n FROM star_payments WHERE kind LIKE 'plus%'`),
+    };
+  }
+
   async bootstrap(init: InitData): Promise<Bootstrap> {
     await this.upsertUser(init.user);
     const me = await this.getMe(init.user.id);

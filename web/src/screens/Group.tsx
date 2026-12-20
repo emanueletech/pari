@@ -1,3 +1,4 @@
+import { TINT } from "../icons";
 import { useEffect, useState } from "preact/hooks";
 import type { Expense, GroupState, Payment } from "../../../shared/types";
 import { api } from "../api";
@@ -150,7 +151,9 @@ export function Group({ id }: { id: string }) {
         </div>
         {st.stats.myShareMonth + st.stats.myPaidMonth > 0 && (
           <div class="realspend">
-            <Icon name="wallet" />
+            <span class="sq" style={{ background: TINT.green }}>
+              <Icon name="wallet" size={18} />
+            </span>
             <div class="grow" style={{ flex: 1 }}>
               <div class="k">{t("myShareMonth")}</div>
               <div style={{ fontSize: "13px", color: "var(--hint)" }}>
@@ -298,9 +301,9 @@ export function Group({ id }: { id: string }) {
                   {labelEmoji(st, r.category)}
                 </div>
               ) : (
-                <div class="avatar sm" style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}>
-                  <Icon name="repeat" size={15} />
-                </div>
+                <span class="sq" style={{ background: TINT.teal }}>
+                  <Icon name="repeat" size={16} />
+                </span>
               )}
               <div class="grow">
                 <div class="title">{r.title}</div>

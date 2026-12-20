@@ -1,3 +1,4 @@
+import type { IconName } from "../icons";
 import { useEffect, useState } from "preact/hooks";
 import type { Activity } from "../../../shared/types";
 import { api } from "../api";
@@ -7,7 +8,7 @@ import { useStore } from "../store";
 import { haptic } from "../tg";
 import { Icon, Section, useToast } from "../ui";
 
-const ICONS: Record<string, string> = {
+const ICONS: Record<string, IconName> = {
   expense_added: "plus",
   expense_deleted: "trash",
   expense_restored: "history",

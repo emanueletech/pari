@@ -62,8 +62,8 @@ button.row:active { background: color-mix(in srgb, var(--hint) 10%, transparent)
 .avatar { position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 700 14px var(--brand-font); color: #fff; flex-shrink: 0; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 /* tip supporters: a small sparkle on the avatar */
-.avatar.supporter::after { content: "✨"; position: absolute; right: -5px; bottom: -4px; font-size: 13px; line-height: 1; filter: drop-shadow(0 0 1px var(--card)); }
-.avatar.sm.supporter::after { font-size: 10px; right: -4px; bottom: -3px; }
+.avatar.supporter::after { content: ""; position: absolute; right: -4px; bottom: -3px; width: 15px; height: 15px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z' fill='%23f5a623' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.avatar.sm.supporter::after { width: 12px; height: 12px; right: -3px; bottom: -2px; }
 .avatar.sm { width: 28px; height: 28px; font-size: 11px; }
 .avatar.ghost { background: transparent !important; border: 1.5px dashed var(--hint); color: var(--hint); }
 .stack { display: flex; }
@@ -232,9 +232,9 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .perks { list-style: none; margin: 0; padding: 0 0 4px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .plus-on { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; font-size: 14px; }
 .btn.gold { background: #F7B733; color: #3A2A12; }
-.badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, #F7B733 22%, transparent); color: #9a6500; vertical-align: 1px; }
+.badge { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, #F7B733 22%, transparent); color: #9a6500; vertical-align: 1px; }
 .scan-btn { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 16px; border: 0; background: var(--accent-soft); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 600; }
-.scan-btn .lock { font-size: 12px; opacity: .8; }
+.scan-btn .lock { display: inline-flex; color: #f5a623; }
 .cur-select { border: 0; background: transparent; color: var(--hint); font: 700 18px var(--brand-font); text-align: center; text-align-last: center; padding: 2px 4px; -webkit-appearance: none; appearance: none; }
 .fx-note { text-align: center; color: var(--hint); font-size: 13px; margin-top: 4px; }
 .cat.add { font-size: 22px; color: var(--accent-ink); }
@@ -302,3 +302,112 @@ button.chip.pick.on { background: var(--accent-soft); color: var(--accent-ink); 
 .or-sep { display: flex; align-items: center; gap: 10px; color: var(--hint); font-size: 13px; margin: 18px 4px 12px; }
 .or-sep::before, .or-sep::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--hint) 30%, transparent); }
 .linked-tg { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+
+/* ---------- Redesign in the style of Carica Qui (Telegram's own apps) ---------- */
+:root {
+  /* Fullscreen (Bot API 8.0): device inset + the row of Telegram's floating buttons. */
+  --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+  /* Telegram's content inset is the column of its floating buttons, beside the header only. */
+  --side-head: max(var(--tg-content-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-right, 0px));
+}
+.screen { padding-top: calc(12px + var(--top)); animation: none; }
+.screen.with-hero { padding-top: 0; }
+.nav-push > .screen { animation: push 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nav-pop > .screen { animation: pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes push { from { opacity: 0; transform: translateX(40px); } }
+@keyframes pop { from { opacity: 0; transform: translateX(-40px); } }
+body { overflow-x: hidden; }
+
+.top-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 calc(50% - 50vw) 4px;
+  padding: calc(var(--top) + 18px) calc(24px + var(--side-head)) 22px;
+  text-align: center;
+  background:
+    radial-gradient(60% 55% at 50% 38%, color-mix(in srgb, var(--gold) 34%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, var(--bg)), var(--bg));
+}
+.top-hero .sparkles { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.top-hero h1 { margin: 10px 0 6px; font-size: 28px; font-weight: 800; letter-spacing: -0.3px; }
+.top-hero p { margin: 0 auto; max-width: 330px; color: var(--sub); font-size: 14.5px; }
+.top-hero.small h1 { font-size: 23px; }
+
+.mascot3d {
+  width: 128px;
+  margin: 0 auto;
+  cursor: grab;
+  touch-action: pan-y; /* a sideways drag turns it, an upward one still scrolls */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  filter: drop-shadow(0 14px 20px color-mix(in srgb, #d08a12 45%, transparent));
+  animation: float 5s ease-in-out infinite;
+}
+.top-hero.small .mascot3d { width: 92px; }
+.mascot3d svg { display: block; width: 100%; height: auto; overflow: visible; }
+.m-spin { position: relative; transform-style: preserve-3d; will-change: transform; }
+.m-front { position: relative; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.m-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.m-depth { position: absolute; inset: 0; }
+.m-hop.hop { animation: hop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.m-eyes { transform-box: fill-box; transform-origin: center; animation: blink 4.6s infinite; }
+@keyframes float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-9px) rotate(2deg); } }
+@keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 93% { transform: scaleY(0.08); } }
+@keyframes hop { 0% { transform: scale(1); } 40% { transform: scale(1.12) translateY(-12px); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mascot3d, .m-eyes { animation: none; }
+}
+
+/* Rows with a coloured icon square */
+.sq { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; }
+.row.nav { gap: 12px; padding: 9px 14px; min-height: 50px; color: inherit; }
+.row.nav + .row.nav::before { left: 56px; }
+.row.nav .title { font-weight: 600; font-size: 15.5px; }
+.row .wrap { white-space: normal; overflow: visible; }
+.row.nav .title.wrap { font-weight: 500; }
+.row .value { flex: none; color: var(--tg-theme-accent-text-color, var(--link)); font-size: 14px; font-weight: 600; }
+.row .chev { flex: none; color: var(--hint); font-size: 22px; line-height: 1; margin-left: -4px; }
+.section-head + .section, .section-head + .stars-grid { margin-top: 0; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.tile { display: flex; align-items: center; gap: 10px; padding: 12px; border: 0; border-radius: var(--radius); background: var(--card); font-weight: 600; font-size: 15px; text-align: left; }
+.tile .title { min-width: 0; }
+.tile:active, .star-card:active { background: color-mix(in srgb, var(--hint) 14%, var(--card)); }
+
+.stars-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.star-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 14px; border-radius: var(--radius); background: var(--card); text-align: left; border: 2px solid transparent; }
+.star-card.popular { border-color: #f5b301; }
+.star-badge { position: absolute; top: -10px; right: 12px; padding: 1px 9px; border-radius: 10px; background: linear-gradient(90deg, #ffc93c, #f59e0b); color: #fff; font-size: 12px; font-weight: 700; }
+.star-row { display: flex; height: 30px; }
+.gold-star { height: 30px; width: auto; filter: drop-shadow(0 1px 3px rgb(245 166 35 / 0.45)); }
+.star-amount { margin-top: 6px; font: 800 24px var(--brand-font); color: #f5b301; }
+.star-amount small { font-size: 16px; font-weight: 500; color: var(--text); }
+.star-sub { color: var(--sub); font-size: 13px; }
+.stars-grid + .plus-on, .section + .plus-on { margin: -4px 0 14px; }
+.note { margin: 6px 6px 0; color: var(--sub); font-size: 13px; }
+.see-supporters { display: block; margin: 0 6px 6px; }
+.empty { padding: 20px 20px; }
+
+/* Device side insets matter only in landscape (the notch). */
+@media (orientation: portrait) {
+  .screen { padding-left: 14px; padding-right: 14px; }
+}
+@media (orientation: portrait) and (min-width: 600px) {
+  .screen { padding-left: 22px; padding-right: 22px; }
+}
+/* Wide screens (unfolded phones, tablets): larger rows. */
+@media (min-width: 700px) {
+  .row.nav { min-height: 60px; gap: 16px; padding: 12px 18px; }
+  .row.nav + .row.nav::before { left: 70px; }
+  .sq { width: 36px; height: 36px; border-radius: 10px; }
+  .sq svg { width: 22px; height: 22px; }
+  .top-hero p { max-width: 520px; }
+}
+
+/* Kitty screens: banners with a coloured icon square, the balance card with a soft glow. */
+.banner .ico { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #3ee0a1, #0f8f68); color: #fff; }
+.banner .ico svg { width: 18px; height: 18px; }
+.section > .hero { background: radial-gradient(70% 90% at 50% 0%, color-mix(in srgb, var(--gold) 18%, transparent), transparent 70%); }
+.top-hero h1 .logo { display: inline-flex; vertical-align: middle; }

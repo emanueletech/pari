@@ -4,9 +4,10 @@ import type { Lang } from "../../shared/types";
 export interface BotTexts {
   shortDescription: string;
   description: string;
-  cmdStart: string;
   cmdPari: string;
   menuButton: string;
+  /** Answer to plain text in the private chat: everything happens in the Mini App. */
+  useApp: string;
   openButton: string;
   welcome: (name: string) => string;
   openInChat: string;
@@ -40,7 +41,6 @@ export interface BotTexts {
   plusForeverButton: string;
   plusDescMonth: (group: string) => string;
   plusDescForever: (group: string) => string;
-  tipTitle: string;
   tipDesc: string;
   payRefused: string;
   thanksTip: string;
@@ -72,10 +72,10 @@ export const LOCALES: Record<Lang, string> = {
 const it: BotTexts = {
   shortDescription: "Dividete le spese del gruppo senza calcoli: chi ha pagato, chi deve, e un tocco per tornare pari.",
   description:
-    "Pari tiene la cassa comune del tuo gruppo: casa, coppia, squadra, viaggi.\n\n• Aggiungi una spesa in due tocchi\n• Affitto e bollette che si ripetono da soli\n• Saldo intelligente: il minor numero di bonifici\n• Paghi con PayPal o IBAN in un tocco\n\nNiente registrazioni, niente app da scaricare. Apri Pari dal tuo gruppo e siete pari.",
-  cmdStart: "Apri Pari",
+    "Pari tiene la cassa comune del tuo gruppo: casa, coppia, squadra, viaggi.\n\n➕ Aggiungi una spesa in due tocchi\n🔁 Affitto e bollette che si ripetono da soli\n🧮 Saldo intelligente: il minor numero di bonifici\n💸 Paghi con PayPal o IBAN in un tocco\n\nNiente registrazioni, niente app da scaricare. Apri Pari dal tuo gruppo e siete pari.",
   cmdPari: "Apri la cassa di questo gruppo",
-  menuButton: "Pari",
+  menuButton: "Apri",
+  useApp: "Pari si usa dall'app: tocca <b>Apri</b> qui sotto.",
   openButton: "Apri Pari",
   welcome: (n) =>
     `Ciao ${n}! Sono <b>Pari</b> 🪙\n\nTengo la cassa comune dei tuoi gruppi: spese, quote e chi deve a chi.\n\n<b>Come si usa in un gruppo:</b> scrivi <code>@PariCassaBot</code> nel gruppo e tocca «Apri Pari», oppure apri Pari qui e condividi la cassa nel gruppo.`,
@@ -110,7 +110,6 @@ const it: BotTexts = {
   plusForeverButton: "300 ⭐ per sempre",
   plusDescMonth: (g) => `Pari Plus per la cassa «${g}» per un mese, si rinnova da solo: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
   plusDescForever: (g) => `Pari Plus per sempre sulla cassa «${g}»: scontrini in foto, spese in altre valute, etichette personalizzate. Vale per tutto il gruppo.`,
-  tipTitle: "Un caffè per Pari",
   tipDesc: "Grazie! Pari resta gratis per tutti anche grazie a te. Ricevi il badge ✨ Sostenitore.",
   payRefused: "Questo pagamento non è più valido. Riapri Pari e riprova.",
   thanksTip: "☕ Grazie del caffè! Da ora hai il badge ✨ Sostenitore in tutte le tue casse.",
@@ -133,10 +132,10 @@ const it: BotTexts = {
 const en: BotTexts = {
   shortDescription: "Split group expenses with no maths: who paid, who owes, and one tap to get even.",
   description:
-    "Pari keeps your group's shared kitty: home, couple, team, trips.\n\n• Add an expense in two taps\n• Rent and bills that repeat on their own\n• Smart settle: the fewest transfers possible\n• Pay by PayPal or IBAN in one tap\n\nNo sign-up, nothing to download. Open Pari from your group and you're even.",
-  cmdStart: "Open Pari",
+    "Pari keeps your group's shared kitty: home, couple, team, trips.\n\n➕ Add an expense in two taps\n🔁 Rent and bills that repeat on their own\n🧮 Smart settle: the fewest transfers possible\n💸 Pay by PayPal or IBAN in one tap\n\nNo sign-up, nothing to download. Open Pari from your group and you're even.",
   cmdPari: "Open this group's kitty",
-  menuButton: "Pari",
+  menuButton: "Open",
+  useApp: "Pari works in the app: tap <b>Open</b> below.",
   openButton: "Open Pari",
   welcome: (n) =>
     `Hi ${n}! I'm <b>Pari</b> 🪙\n\nI keep the shared kitty for your groups: expenses, shares and who owes whom.\n\n<b>In a group:</b> type <code>@PariCassaBot</code> in the group and tap “Open Pari”, or open Pari here and share the kitty to the group.`,
@@ -171,7 +170,6 @@ const en: BotTexts = {
   plusForeverButton: "300 ⭐ forever",
   plusDescMonth: (g) => `Pari Plus for the kitty «${g}» for one month, renews by itself: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
   plusDescForever: (g) => `Pari Plus forever on the kitty «${g}»: receipt photos, expenses in other currencies, custom labels. For the whole group.`,
-  tipTitle: "A coffee for Pari",
   tipDesc: "Thank you! You help keep Pari free for everyone. You get the ✨ Supporter badge.",
   payRefused: "This payment is no longer valid. Open Pari again and retry.",
   thanksTip: "☕ Thanks for the coffee! You now have the ✨ Supporter badge in all your kitties.",
@@ -194,10 +192,10 @@ const en: BotTexts = {
 const es: BotTexts = {
   shortDescription: "Dividid los gastos del grupo sin cuentas: quién pagó, quién debe y un toque para quedar en paz.",
   description:
-    "Pari lleva el bote común de tu grupo: casa, pareja, equipo, viajes.\n\n• Añade un gasto en dos toques\n• Alquiler y facturas que se repiten solos\n• Saldo inteligente: el menor número de transferencias\n• Paga con PayPal o IBAN en un toque\n\nSin registros, nada que descargar. Abre Pari desde tu grupo y quedáis en paz.",
-  cmdStart: "Abrir Pari",
+    "Pari lleva el bote común de tu grupo: casa, pareja, equipo, viajes.\n\n➕ Añade un gasto en dos toques\n🔁 Alquiler y facturas que se repiten solos\n🧮 Saldo inteligente: el menor número de transferencias\n💸 Paga con PayPal o IBAN en un toque\n\nSin registros, nada que descargar. Abre Pari desde tu grupo y quedáis en paz.",
   cmdPari: "Abrir el bote de este grupo",
-  menuButton: "Pari",
+  menuButton: "Abrir",
+  useApp: "Pari se usa desde la app: toca <b>Abrir</b> aquí abajo.",
   openButton: "Abrir Pari",
   welcome: (n) =>
     `¡Hola ${n}! Soy <b>Pari</b> 🪙\n\nLlevo el bote común de tus grupos: gastos, partes y quién debe a quién.\n\n<b>En un grupo:</b> escribe <code>@PariCassaBot</code> en el grupo y toca «Abrir Pari», o abre Pari aquí y comparte el bote en el grupo.`,
@@ -232,7 +230,6 @@ const es: BotTexts = {
   plusForeverButton: "300 ⭐ para siempre",
   plusDescMonth: (g) => `Pari Plus para el bote «${g}» durante un mes, se renueva solo: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
   plusDescForever: (g) => `Pari Plus para siempre en el bote «${g}»: tickets en foto, gastos en otras monedas, etiquetas propias. Para todo el grupo.`,
-  tipTitle: "Un café para Pari",
   tipDesc: "¡Gracias! Ayudas a que Pari siga gratis para todos. Recibes la insignia ✨ Mecenas.",
   payRefused: "Este pago ya no es válido. Abre Pari de nuevo e inténtalo otra vez.",
   thanksTip: "☕ ¡Gracias por el café! Ahora tienes la insignia ✨ Mecenas en todos tus botes.",
@@ -255,10 +252,10 @@ const es: BotTexts = {
 const pt: BotTexts = {
   shortDescription: "Dividam as despesas do grupo sem contas: quem pagou, quem deve e um toque para ficar quite.",
   description:
-    "Pari cuida da vaquinha do seu grupo: casa, casal, time, viagens.\n\n• Adicione uma despesa em dois toques\n• Aluguel e contas que se repetem sozinhos\n• Acerto inteligente: o menor número de transferências\n• Pague com PayPal ou IBAN em um toque\n\nSem cadastro, nada para baixar. Abra o Pari no seu grupo e fiquem quites.",
-  cmdStart: "Abrir Pari",
+    "Pari cuida da vaquinha do seu grupo: casa, casal, time, viagens.\n\n➕ Adicione uma despesa em dois toques\n🔁 Aluguel e contas que se repetem sozinhos\n🧮 Acerto inteligente: o menor número de transferências\n💸 Pague com PayPal ou IBAN em um toque\n\nSem cadastro, nada para baixar. Abra o Pari no seu grupo e fiquem quites.",
   cmdPari: "Abrir a vaquinha deste grupo",
-  menuButton: "Pari",
+  menuButton: "Abrir",
+  useApp: "O Pari se usa pelo app: toque em <b>Abrir</b> aqui embaixo.",
   openButton: "Abrir Pari",
   welcome: (n) =>
     `Oi ${n}! Eu sou o <b>Pari</b> 🪙\n\nCuido da vaquinha dos seus grupos: despesas, partes e quem deve a quem.\n\n<b>Em um grupo:</b> digite <code>@PariCassaBot</code> no grupo e toque em “Abrir Pari”, ou abra o Pari aqui e compartilhe a vaquinha no grupo.`,
@@ -293,7 +290,6 @@ const pt: BotTexts = {
   plusForeverButton: "300 ⭐ para sempre",
   plusDescMonth: (g) => `Pari Plus para a vaquinha «${g}» por um mês, renova sozinho: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
   plusDescForever: (g) => `Pari Plus para sempre na vaquinha «${g}»: recibos por foto, gastos em outras moedas, etiquetas próprias. Para todo o grupo.`,
-  tipTitle: "Um café para o Pari",
   tipDesc: "Obrigado! Você ajuda o Pari a continuar grátis para todos. Ganha o selo ✨ Apoiador.",
   payRefused: "Este pagamento não é mais válido. Abra o Pari de novo e tente outra vez.",
   thanksTip: "☕ Obrigado pelo café! Agora você tem o selo ✨ Apoiador em todas as suas vaquinhas.",
@@ -316,10 +312,10 @@ const pt: BotTexts = {
 const de: BotTexts = {
   shortDescription: "Gruppenausgaben ohne Rechnen teilen: wer bezahlt hat, wer schuldet, und ein Tipp, um quitt zu sein.",
   description:
-    "Pari führt die gemeinsame Kasse deiner Gruppe: WG, Paar, Team, Reisen.\n\n• Ausgabe mit zwei Tipps erfassen\n• Miete und Rechnungen wiederholen sich von selbst\n• Smarter Ausgleich: so wenige Überweisungen wie möglich\n• Mit PayPal oder IBAN per Tipp bezahlen\n\nKeine Anmeldung, nichts herunterladen. Öffne Pari in deiner Gruppe und ihr seid quitt.",
-  cmdStart: "Pari öffnen",
+    "Pari führt die gemeinsame Kasse deiner Gruppe: WG, Paar, Team, Reisen.\n\n➕ Ausgabe mit zwei Tipps erfassen\n🔁 Miete und Rechnungen wiederholen sich von selbst\n🧮 Smarter Ausgleich: so wenige Überweisungen wie möglich\n💸 Mit PayPal oder IBAN per Tipp bezahlen\n\nKeine Anmeldung, nichts herunterladen. Öffne Pari in deiner Gruppe und ihr seid quitt.",
   cmdPari: "Kasse dieser Gruppe öffnen",
-  menuButton: "Pari",
+  menuButton: "Öffnen",
+  useApp: "Pari benutzt du in der App: tippe unten auf <b>Öffnen</b>.",
   openButton: "Pari öffnen",
   welcome: (n) =>
     `Hallo ${n}! Ich bin <b>Pari</b> 🪙\n\nIch führe die gemeinsame Kasse deiner Gruppen: Ausgaben, Anteile und wer wem was schuldet.\n\n<b>In einer Gruppe:</b> tippe <code>@PariCassaBot</code> in die Gruppe und dann auf „Pari öffnen“, oder öffne Pari hier und teile die Kasse in der Gruppe.`,
@@ -354,7 +350,6 @@ const de: BotTexts = {
   plusForeverButton: "300 ⭐ für immer",
   plusDescMonth: (g) => `Pari Plus für die Kasse «${g}» für einen Monat, verlängert sich selbst: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
   plusDescForever: (g) => `Pari Plus für immer für die Kasse «${g}»: Belege per Foto, Ausgaben in anderen Währungen, eigene Etiketten. Für die ganze Gruppe.`,
-  tipTitle: "Ein Kaffee für Pari",
   tipDesc: "Danke! Du hilfst, dass Pari für alle kostenlos bleibt. Du bekommst das Abzeichen ✨ Unterstützer.",
   payRefused: "Diese Zahlung ist nicht mehr gültig. Öffne Pari erneut und versuche es noch einmal.",
   thanksTip: "☕ Danke für den Kaffee! Du hast jetzt das Abzeichen ✨ Unterstützer in all deinen Kassen.",
@@ -377,10 +372,10 @@ const de: BotTexts = {
 const fr: BotTexts = {
   shortDescription: "Partagez les dépenses du groupe sans calcul : qui a payé, qui doit, et un geste pour être quittes.",
   description:
-    "Pari tient la cagnotte de ton groupe : coloc, couple, équipe, voyages.\n\n• Ajoute une dépense en deux gestes\n• Loyer et factures qui se répètent tout seuls\n• Règlement intelligent : le moins de virements possible\n• Paie par PayPal ou IBAN en un geste\n\nSans inscription, rien à télécharger. Ouvre Pari depuis ton groupe et vous êtes quittes.",
-  cmdStart: "Ouvrir Pari",
+    "Pari tient la cagnotte de ton groupe : coloc, couple, équipe, voyages.\n\n➕ Ajoute une dépense en deux gestes\n🔁 Loyer et factures qui se répètent tout seuls\n🧮 Règlement intelligent : le moins de virements possible\n💸 Paie par PayPal ou IBAN en un geste\n\nSans inscription, rien à télécharger. Ouvre Pari depuis ton groupe et vous êtes quittes.",
   cmdPari: "Ouvrir la cagnotte de ce groupe",
-  menuButton: "Pari",
+  menuButton: "Ouvrir",
+  useApp: "Pari s'utilise dans l'app : touche <b>Ouvrir</b> ci-dessous.",
   openButton: "Ouvrir Pari",
   welcome: (n) =>
     `Salut ${n} ! Je suis <b>Pari</b> 🪙\n\nJe tiens la cagnotte de tes groupes : dépenses, parts et qui doit quoi à qui.\n\n<b>Dans un groupe :</b> tape <code>@PariCassaBot</code> dans le groupe puis « Ouvrir Pari », ou ouvre Pari ici et partage la cagnotte dans le groupe.`,
@@ -415,7 +410,6 @@ const fr: BotTexts = {
   plusForeverButton: "300 ⭐ pour toujours",
   plusDescMonth: (g) => `Pari Plus pour la cagnotte « ${g} » pendant un mois, renouvelé automatiquement : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
   plusDescForever: (g) => `Pari Plus pour toujours sur la cagnotte « ${g} » : tickets en photo, dépenses dans d'autres devises, étiquettes personnalisées. Pour tout le groupe.`,
-  tipTitle: "Un café pour Pari",
   tipDesc: "Merci ! Tu aides Pari à rester gratuit pour tous. Tu reçois le badge ✨ Soutien.",
   payRefused: "Ce paiement n'est plus valable. Rouvre Pari et réessaie.",
   thanksTip: "☕ Merci pour le café ! Tu as maintenant le badge ✨ Soutien dans toutes tes cagnottes.",

@@ -242,6 +242,17 @@ describe("bot", () => {
     await handleUpdate(env, bot, svc, { inline_query: { id: "q", from: { id: 5, first_name: "Ann" }, query: "" } });
     expect(calls.at(-1)!.method).toBe("answerInlineQuery");
   });
+
+  it("sets the menu button in the person's language and points plain text to the app", async () => {
+    await handleUpdate(env, bot, svc, { message: { chat: { id: 6, type: "private" }, from: { id: 6, first_name: "Lea", language_code: "de" }, text: "/start" } });
+    const menu = calls.find((c) => c.method === "setChatMenuButton")!;
+    expect(menu.params).toMatchObject({ chat_id: 6, menu_button: { type: "web_app", text: "Öffnen" } });
+    calls.length = 0;
+    await handleUpdate(env, bot, svc, { message: { chat: { id: 6, type: "private" }, from: { id: 6, first_name: "Lea", language_code: "de" }, text: "hallo" } });
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0].params.text)).toContain("Öffnen");
+    expect(calls[0].params.reply_markup).toMatchObject({ inline_keyboard: [[{ text: "Öffnen", web_app: { url: "https://pari.test" } }]] });
+  });
 });
 
 describe("group news", () => {
@@ -412,6 +423,20 @@ describe("Pari Plus and Stars", () => {
     await handleUpdate(env, bot, svc, { pre_checkout_query: { id: "q1", from: { id: from.id, language_code: "it" }, currency: "XTR", total_amount: total, invoice_payload: payload } });
     return calls.filter((c) => c.method === "answerPreCheckoutQuery").at(-1)!.params;
   };
+
+  it("shows the statistics only to the author", async () => {
+    await setupGroup();
+    expect((await api<{ admin?: boolean }>(marco, "GET", "/bootstrap")).data.admin).toBeUndefined();
+    expect((await api(marco, "GET", "/stats")).status).toBe(403);
+    env.PLUS_OWNERS = `${marco.id}`;
+    expect((await api<{ admin?: boolean }>(marco, "GET", "/bootstrap")).data.admin).toBe(true);
+    const s = await api<{ users: number; kitties: number; active1: number }>(marco, "GET", "/stats");
+    expect(s.status).toBe(200);
+    expect(s.data.kitties).toBe(1);
+    expect(s.data.users).toBeGreaterThanOrEqual(1);
+    expect(s.data.active1).toBeGreaterThanOrEqual(1);
+    env.PLUS_OWNERS = undefined;
+  });
 
   it("gives Pari's author Plus forever on their kitties, and lets anyone buy it for a kitty from the bot", async () => {
     // Marco is the author: opening Pari is enough.

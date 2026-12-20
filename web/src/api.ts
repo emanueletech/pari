@@ -1,4 +1,4 @@
-import type { Activity, Bootstrap, GroupState, Me, WebInvite } from "../../shared/types";
+import type { Activity, Bootstrap, GroupState, Me, Stats, WebInvite } from "../../shared/types";
 import { initData, insideTelegram } from "./tg";
 import { inviteFromPath, webToken } from "./web";
 
@@ -59,6 +59,7 @@ export const api = {
   activity: (id: string) => call<Activity[]>("GET", `/groups/${id}/activity`),
   plusInvoice: (id: string, plan: "month" | "forever") => call<{ url: string }>("POST", `/groups/${id}/plus`, { plan }),
   tipInvoice: (stars: number) => call<{ url: string }>("POST", "/tip", { stars }),
+  stats: () => call<Stats>("GET", "/stats"),
   addLabel: (id: string, emoji: string, name: string) => call<GroupState>("POST", `/groups/${id}/labels`, { emoji, name }),
   deleteLabel: (id: string, lid: string) => call<GroupState>("DELETE", `/groups/${id}/labels/${lid}`),
   receipt: (id: string, image: string) =>

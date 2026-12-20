@@ -11,6 +11,8 @@ import { Join } from "./screens/Join";
 import { Settings } from "./screens/Settings";
 import { Tutorial } from "./screens/Tutorial";
 import { Settle } from "./screens/Settle";
+import { Plus, Tip } from "./screens/Stars";
+import { StatsPage } from "./screens/Stats";
 import { StoreProvider, useStore, type View } from "./store";
 import { insideTelegram, tg } from "./tg";
 import { WebJoin, WebWelcome } from "./screens/WebEntry";
@@ -45,6 +47,11 @@ function Router() {
     if (stack.length > 1) tg.BackButton.show();
     else tg.BackButton.hide();
   }, [stack.length, view]);
+
+  // Screens slide in from the right when going forward and from the left when going back.
+  const shown = useRef(stack.length);
+  const dir = stack.length >= shown.current ? "push" : "pop";
+  shown.current = stack.length;
 
   // In a browser the phone's own back gesture goes back a screen too.
   const depth = useRef(stack.length);
@@ -89,6 +96,15 @@ function Router() {
     case "tutorial":
       screen = <Tutorial />;
       break;
+    case "tip":
+      screen = <Tip />;
+      break;
+    case "plus":
+      screen = <Plus id={view.id} />;
+      break;
+    case "stats":
+      screen = <StatsPage />;
+      break;
   }
   return (
     <I18n.Provider value={i18n}>
@@ -99,7 +115,9 @@ function Router() {
           </button>
         </div>
       )}
-      <div key={stack.length + view.name}>{screen}</div>
+      <div key={stack.length + view.name} class={`nav-${dir}`}>
+        {screen}
+      </div>
       {!insideTelegram && <ShareSheet />}
     </I18n.Provider>
   );
