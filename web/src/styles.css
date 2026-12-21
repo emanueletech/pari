@@ -411,3 +411,9 @@ body { overflow-x: hidden; }
 .banner .ico svg { width: 18px; height: 18px; }
 .section > .hero { background: radial-gradient(70% 90% at 50% 0%, color-mix(in srgb, var(--gold) 18%, transparent), transparent 70%); }
 .top-hero h1 .logo { display: inline-flex; vertical-align: middle; }
+
+/* Header row: keep clear of Telegram's floating buttons beside it (content safe area, e.g. the round
+   back button on the outer display of iPhone Duo). Below the header the content uses the full width. */
+.screen > .topbar { margin-left: calc(2px + var(--tg-content-safe-area-inset-left, 0px)); margin-right: calc(2px + var(--tg-content-safe-area-inset-right, 0px)); }
+.screen > h1 { margin-left: calc(4px + var(--tg-content-safe-area-inset-left, 0px)); margin-right: calc(4px + var(--tg-content-safe-area-inset-right, 0px)); }
+.scan-btn { right: calc(10px + var(--tg-content-safe-area-inset-right, 0px)); }
