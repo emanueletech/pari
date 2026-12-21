@@ -26,10 +26,10 @@
 - Su WhatsApp: condividi il link della cassa, ognuno sceglie il suo nome; dopo ogni spesa il messaggio per il gruppo è già pronto
 
 <p align="center">
+  <img src="docs/screenshots/outer-home-dark.png" width="200" alt="Home, dark theme">
   <img src="docs/screenshots/outer-gruppo.png" width="200" alt="Kitty">
   <img src="docs/screenshots/outer-spesa.png" width="200" alt="New expense">
   <img src="docs/screenshots/outer-salda.png" width="200" alt="Settle up">
-  <img src="docs/screenshots/outer-gruppo-dark.png" width="200" alt="Dark theme">
 </p>
 
 <p align="center">
